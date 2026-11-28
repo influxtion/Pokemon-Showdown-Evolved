@@ -24,6 +24,7 @@ const crypto = require('node:crypto');
 const { isIP } = require('node:net');
 const { spawn } = require('node:child_process');
 const { WebSocketServer } = require('ws');
+const { WorkScheduler } = require('./scheduler');
 const { API_VERSION, FORMAT, TEAM_FORMATS, PRESETS, BOTS, ROOM, CHOICE, RQID, SESSION_ID, roomFormat, isBattleFrame,
   isTeamText } = require('./protocol');
 
@@ -112,9 +113,10 @@ function workerEnvironment() {
 }
 
 // `lowPriority` is for the in-app copy, so a search never starves the player's computer.
-function spawnWorker({ runtime, threads, level = 'hard', format = FORMAT, bot = 'foulplay', lowPriority = false }) {
+function spawnWorker({ runtime, threads, level = 'hard', format = FORMAT, bot = 'foulplay', lowPriority = false, scheduled = false }) {
   const args = bot === 'metamon' ? ['-I', '-B', runtime.worker, '--runtime', runtime.root, '--threads', String(threads)]
     : ['-I', '-B', runtime.worker, '--source', runtime.source, '--threads', String(threads), '--level', level, '--format', format];
+  if (scheduled) args.push('--scheduled');
   const child = spawn(runtime.python, args,
     { cwd: path.dirname(runtime.worker), env: workerEnvironment(), windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
   if (lowPriority && child.pid) {
@@ -126,6 +128,7 @@ function spawnWorker({ runtime, threads, level = 'hard', format = FORMAT, bot = 
 const ERRORS = Object.freeze({
   'engine-failed': 'The bot stopped unexpectedly. Start a new battle to try again.',
   'engine-timeout': 'The bot took too long to start.',
+  'work-timeout': 'The bot took too long to process a move. Start a new battle to try again.',
   'invalid-team': "The bot couldn't read its team. Check the team and try again.",
   'expired': 'This practice session reached its time limit. Start a new one.',
   'idle': 'This practice session was idle for too long.',
@@ -147,6 +150,8 @@ function createApiServer({
   sessionsPerHour = 30,
   maxThreads = 8,
   startupMs = MINUTE,
+  workMs = MINUTE,
+  workQueueMs = 2 * MINUTE,
   connectMs = MINUTE,
   idleMs = 15 * MINUTE,
   lifetimeMs = 2 * HOUR,
@@ -176,6 +181,7 @@ function createApiServer({
     maxThreads = Math.min(maxThreads, resources.threads);
   }
   const sessions = new Map();
+  const scheduler = resources ? new WorkScheduler(resources.threads, now) : null;
   const retiring = new Set();
   const workersInUse = () => [...sessions.values(), ...retiring];
   // Waiting clients, oldest first: { id, client, options, joined, seen }. Options (maybe an OU team)
@@ -236,6 +242,10 @@ function createApiServer({
       session.killTimer.unref();
     }
     clearTimeout(session.startupTimer);
+    clearTimeout(session.workTimer);
+    session.pendingFrames.length = 0;
+    session.pendingBytes = 0;
+    scheduler?.cancel(session, !session.worker || session.workerExited);
     if (session.worker) {
       session.worker.stdin?.end?.();
       session.worker.kill();
@@ -249,9 +259,19 @@ function createApiServer({
 
   function workerEvent(session, event) {
     if (event.type === 'error') return end(session, event.code === 'invalid-team' ? 'invalid-team' : 'engine-failed');
+    if (event.type === 'processed') {
+      if (!scheduler) return;
+      const job = scheduler.active.get(session);
+      if (session.state !== 'ready' || job?.kind !== 'frame' || event.task !== job.id) return end(session, 'engine-failed');
+      clearTimeout(session.workTimer);
+      log('work-finish', { kind: job.kind, threads: job.threads, elapsedMs: Math.max(0, now() - job.startedAt) });
+      scheduler.finish(session, job.id);
+      dispatchFrame(session);
+      return;
+    }
     if (event.type === 'ready') {
       if (session.state !== 'starting' || event.protocol !== 1 || event.bot !== (session.bot === 'metamon' ? 'metamon' : 'foulplay') || event.threads !== session.threads ||
-          event.level !== BOTS[session.bot].level || event.format !== session.format) {
+          event.level !== BOTS[session.bot].level || event.format !== session.format || (scheduler && event.scheduler !== 1)) {
         return end(session, 'engine-failed');
       }
       clearTimeout(session.startupTimer);
@@ -259,8 +279,15 @@ function createApiServer({
       session.ready = { type: 'ready', bot: session.bot, level: event.level, format: session.format, threads: session.threads,
         searchMs: Number(event.searchMs) || 0 };
       message(session, session.ready);
+      if (scheduler) {
+        const job = scheduler.active.get(session);
+        if (job?.kind !== 'startup') return end(session, 'engine-failed');
+        scheduler.finish(session, job.id);
+        dispatchFrame(session);
+      }
       return;
     }
+    if (scheduler && scheduler.active.get(session)?.kind !== 'frame') return end(session, 'engine-failed');
     if (session.state !== 'ready' || !ROOM.test(event.room || '') || roomFormat(event.room) !== session.format) return;
     const turn = Number.isInteger(event.turn) && event.turn >= 0 && event.turn <= 10000 ? event.turn : undefined;
     if (event.type === 'battle') {
@@ -282,7 +309,7 @@ function createApiServer({
   function startWorker(session, paths, team) {
     let child;
     try {
-      child = launch({ runtime: paths, bot: session.bot, threads: session.threads, level: BOTS[session.bot].level, format: session.format, lowPriority });
+      child = launch({ runtime: paths, bot: session.bot, threads: session.threads, level: BOTS[session.bot].level, format: session.format, lowPriority, scheduled: Boolean(scheduler) });
     } catch { return end(session, 'engine-failed'); }
     session.worker = child;
     if (team && session.bot !== 'metamon') child.stdin?.write(`${JSON.stringify({ type: 'team', data: team })}\n`);
@@ -290,11 +317,13 @@ function createApiServer({
     child.stdin?.on('error', () => {});
     const exited = () => {
       session.workerExited = true;
-      retiring.delete(session);
       clearTimeout(session.killTimer);
+      end(session, session.state === 'closed' ? null : 'engine-failed');
+      retiring.delete(session);
+      scheduler?.cancel(session, true);
     };
     child.once('error', () => { if (!child.pid) exited(); end(session, 'engine-failed'); });
-    child.once('exit', () => { exited(); end(session, session.state === 'closed' ? null : 'engine-failed'); });
+    child.once('exit', exited);
     let buffer = '';
     child.stdout.on('data', data => {
       buffer += data.toString('utf8');
@@ -312,6 +341,26 @@ function createApiServer({
     session.startupTimer.unref?.();
   }
 
+  function submitWork(session, kind, run) {
+    scheduler.submit(session, session.threads, kind, job => {
+      if (closing || session.state === 'closed') return scheduler.cancel(session, true);
+      log('work-start', { kind, jobThreads: job.threads, waitMs: Math.max(0, now() - job.queuedAt), ...scheduler.status() });
+      try { run(job); } catch { end(session, 'engine-failed'); }
+    });
+  }
+
+  function dispatchFrame(session) {
+    if (!scheduler || closing || session.state !== 'ready' || !session.pendingFrames.length ||
+        scheduler.active.has(session) || scheduler.pending.some(job => job.owner === session)) return;
+    submitWork(session, 'frame', job => {
+      const frame = session.pendingFrames.shift();
+      session.pendingBytes -= frame.bytes;
+      session.workTimer = setTimeout(() => end(session, 'work-timeout'), workMs);
+      session.workTimer.unref();
+      session.worker.stdin.write(`${JSON.stringify({ type: 'frame', data: frame.data, task: job.id })}\n`);
+    });
+  }
+
   const workerThreads = options => options.bot === 'metamon' ? Math.min(4, maxThreads) : threadsFor(options.preset);
   const memoryFor = bot => bot === 'metamon' ? resources.metamonMb : resources.foulplayMb;
   function eligible(options) {
@@ -324,7 +373,6 @@ function createApiServer({
     // Reserve loading workers before their full RSS is visible to the OS.
     const startingMemory = used.filter(s => s.state === 'starting').reduce((sum, s) => sum + memoryFor(s.bot), 0);
     return Number.isFinite(available) && available >= memory + resources.reserveMb + startingMemory &&
-      used.reduce((sum, s) => sum + s.threads, 0) + workerThreads(options) <= resources.threads &&
       used.reduce((sum, s) => sum + memoryFor(s.bot), 0) + memory <= resources.memoryMb;
   }
   const firstEligible = () => queue.find(ticket => now() - ticket.seen <= queueCheckInMs && eligible(ticket.options));
@@ -342,9 +390,12 @@ function createApiServer({
     const format = options.format === undefined ? FORMAT : options.format;
     const session = { id: crypto.randomBytes(32).toString('hex'), client, bot: options.bot, format, preset: options.preset,
       threads: workerThreads(options), created: now(), touched: now(), state: 'starting', worker: null, socket: null,
+      pendingFrames: [], pendingBytes: 0,
       decisions: 0, battles: 0, frames: new FrameBudget({ burst: frameBurst, perSecond: framesPerSecond, now }) };
     sessions.set(session.id, session);
-    startWorker(session, paths, TEAM_FORMATS.includes(format) ? options.team : null);
+    const team = TEAM_FORMATS.includes(format) ? options.team : null;
+    if (scheduler) submitWork(session, 'startup', () => startWorker(session, paths, team));
+    else startWorker(session, paths, team);
     log('session-start', { bot: session.bot, format, threads: session.threads, active: sessions.size, waiting: queue.length });
     return send(response, 201, { ...describe(session), socket: `/v1/sessions/${session.id}/socket` });
   }
@@ -422,7 +473,7 @@ function createApiServer({
             presets: Object.fromEntries(Object.keys(PRESETS).map(preset => [preset, bot.id === 'metamon' ? Math.min(4, maxThreads) : threadsFor(preset)])) }); }),
           limits: { maxSessionsPerClient, sessionsPerHour, sessionBurst, lifetimeMs, idleMs, maxDecisions },
           ...(resources ? { resources: { threads: resources.threads, memoryMb: resources.memoryMb, reserveMb: resources.reserveMb,
-            foulplayMb: resources.foulplayMb, metamonMb: resources.metamonMb, retiring: retiring.size } } : {}),
+            foulplayMb: resources.foulplayMb, metamonMb: resources.metamonMb, retiring: retiring.size, work: scheduler.status() } } : {}),
           capacity: { active: sessions.size + retiring.size, max: maxSessions, waiting: queue.length, queueMax: maxQueue, checkInMs: queueCheckInMs } });
       }
       if (url.pathname === '/v1/sessions') {
@@ -478,6 +529,14 @@ function createApiServer({
           return end(session, 'invalid-message');
         }
         session.touched = now();
+        if (scheduler) {
+          const bytes = Buffer.byteLength(value.data, 'utf8');
+          if (session.pendingFrames.length >= 64 || session.pendingBytes + bytes > 4 * maxFrameBytes) return end(session, 'rate-limited');
+          session.pendingFrames.push({ data: value.data, bytes });
+          session.pendingBytes += bytes;
+          dispatchFrame(session);
+          return;
+        }
         const stdin = session.worker?.stdin;
         // A client that floods faster than the engine reads cannot grow server memory.
         if (!stdin || stdin.writableLength > 4 * maxFrameBytes) return end(session, 'rate-limited');
@@ -497,6 +556,7 @@ function createApiServer({
     }
     // A client that stops checking in (closed the app, lost its connection) loses its place.
     for (const ticket of [...queue]) if (time - ticket.seen > queueCheckInMs) leaveQueue(ticket, 'expired');
+    for (const job of [...(scheduler?.pending || [])]) if (time - job.queuedAt > workQueueMs) end(job.owner, 'work-timeout');
     limiter.prune();
   }
   function heartbeat() {
@@ -521,6 +581,7 @@ function createApiServer({
     },
     async close() {
       closing = true;
+      scheduler?.close();
       clearInterval(sweepTimer);
       clearInterval(heartbeatTimer);
       for (const session of [...sessions.values()]) end(session, 'shutting-down');

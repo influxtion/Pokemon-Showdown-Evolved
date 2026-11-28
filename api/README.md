@@ -60,7 +60,7 @@ Supported hosts: Linux x64/arm64, macOS x64/arm64 and Windows x64.
 | `MAX_QUEUE` | `20` | Players who may wait in line for an engine; `0` turns the queue off |
 | `SESSIONS_PER_HOUR`, `SESSION_BURST` | `30`, `6` | Token bucket for starting battles, per client network |
 
-The hosted entry point also limits the sum of worker threads and reserves RAM before admitting each session. See the resource-budget details in [docs/bots.md](../docs/bots.md#queue-admission-and-host-headroom). `MAX_SESSIONS` is an upper bound, not a guarantee that all slots can run simultaneously.
+The hosted entry point reserves RAM for each session and schedules worker startup and frame processing within a shared CPU budget. Idle battles hold no CPU reservation. See [resource-budget details](../docs/bots.md#queue-admission-and-host-headroom). `MAX_SESSIONS` caps open battles; memory checks can reduce admission, and bot calculations may wait for CPU.
 
 ### Rate limits
 
@@ -85,7 +85,7 @@ A single battle needs one session; rematches reuse it.
 When every engine is busy, a client that sends `"queue": true` with `POST /v1/sessions` gets `202 {queued: true, ticket, position, waiting, checkInMs}` instead of `503`. The earliest eligible player starts:
 
 - The client checks in with `GET /v1/queue/:ticket` (the desktop app does so every 3 s). Each check-in answers `200` with the current place, or, once it is the client's turn and an engine is free, `201` with the new session, exactly as `POST /v1/sessions` would.
-- The earliest ticket that fits the total session limit, Metamon limit, CPU budget and memory checks gets the next start on its check-in. Blocked tickets keep their order but do not block eligible bots. New arrivals cannot pass an eligible waiting ticket; they can start when all waiting tickets are blocked. Position is the overall queue position, not a promise of strict start order across different bots. Workers still exiting retain their capacity until they exit.
+- The earliest ticket that fits the total session limit, Metamon limit and memory checks gets the next start on its check-in. Blocked tickets keep their order but do not block eligible bots. New arrivals cannot pass an eligible waiting ticket; they can start when all waiting tickets are blocked. Position is the overall queue position, not a promise of strict start order across different bots. Workers still exiting retain their capacity until they exit. Admitted sessions share a separate FIFO CPU-work queue.
 - A client that misses check-ins for 15 s loses its place, so a closed app never blocks the line. `DELETE /v1/queue/:ticket` leaves at once.
 - Starting a battle uses one rate-limit token when the client joins the line, not again when it starts.
 - An OU team waits with the ticket in memory and goes only to the worker that starts. It is never logged or returned.
@@ -105,7 +105,7 @@ The steps assume Ubuntu or Debian and a user with `sudo`. Commands marked **(VM)
 
 ### 1. Get a machine, an address and a name
 
-- **CPU:** each battle searches with up to `MAX_THREADS` cores (default 2). `MAX_SESSIONS` (default half the vCPUs) caps battles at once. The aggregate CPU budget additionally leaves 25% headroom, rounded down to whole worker threads (minimum one). On a 16-vCPU host that permits at most six simultaneous two-thread workers, subject to RAM and other limits.
+- **CPU:** each battle searches with up to `MAX_THREADS` threads (default 2). `MAX_SESSIONS` (default half the vCPUs) caps open battles. The aggregate compute budget leaves 25% headroom, rounded down to whole threads (minimum one). On an 8-vCPU host, `MAX_SESSIONS=8 MAX_THREADS=2 MAX_TOTAL_THREADS=6` allows eight open battles while at most three workers process frames/start up concurrently, subject to RAM and model caps. Waiting adds latency without reducing the two-thread search setting. This is a configuration example, not a measured cloud capacity claim.
 - **Address:** a public IPv4 address that does not change. On a cloud provider, reserve it as static.
 - **Firewall:** allow inbound TCP 80 and 443. Port 80 is needed for the certificate. Keep 8787 closed.
 - **Name:** HTTPS needs a hostname. Either point an `A` record of your own domain at the IP, or use [sslip.io](https://sslip.io) without a domain: the IP `203.0.113.7` becomes `203-0-113-7.sslip.io`. An sslip.io name changes if the IP changes, so the IP must be static.
@@ -326,6 +326,7 @@ The team goes straight to the worker's stdin. It is not stored on the session, r
 | File | Role |
 | --- | --- |
 | `server.js` | HTTP and WebSocket server, sessions, limits, worker supervision |
+| `scheduler.js`, `resources.js` | FIFO CPU work leases and host CPU/RAM budgets |
 | `client.js`, `protocol.js` | Node client used by the app; shared validation |
 | `install.js`, `lock.json` | Pinned, hash-checked installer (`npm run setup`) |
 | `worker/foulplay_worker.py` | Runs Foul Play's battle loop over stdio at a level and format, with a loopback-only socket audit hook |

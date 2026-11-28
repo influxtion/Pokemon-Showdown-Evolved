@@ -73,6 +73,25 @@ Evidence is retained locally under ignored `out/audit-fixes/`.
 
 ## What still needs the owner or another environment
 
+### Scheduler follow-up, November 28
+
+The owner authorized a scheduler change and eight simultaneous two-thread bot battles on the audit branch. CPU is now reserved for worker startup and individual input-frame processing, rather than for an entire open battle. FIFO work dispatch, explicit completion acknowledgements, bounded input buffers and timeouts preserve the compute budget. Session RAM reservations, live memory checks, total capacity, model caps and client rate limits remain enforced. Both Python adapters, the Docker copy list and packaged API allowlist were updated together. Local desktop engines retain their existing protocol and behavior.
+
+Final syntax and **313 unit/API tests passed with zero failures/skips**, including five Python adapter checks inside their Node wrapper and a synthetic ASAR packaging check. Real loopback tests used the current pinned workers and eight separate private simulators, with all eight battles active before synchronized player moves. Each run included four OU and four Random Battles; every worker was configured for two threads and verified through startup. No real account or public battle was used.
+
+| Live run | Complete battles | Peak compute jobs / reserved threads | CPU queue wait median / p95 / max | Player request cycle median / p95 / max |
+| --- | --- | --- | --- | --- |
+| Eight Hard Foul Play | 8 (10–22 turns) | 3 / 6 | 166 / 542 / 1,284 ms | 800 / 2,029 / 2,648 ms |
+| Seven Hard Foul Play + one Metamon | 8 (11–27 turns) | 3 / 6 | 116 / 450 / 728 ms | 643 / 1,540 / 2,550 ms |
+
+The first run recorded 136 worker decisions; the mixed run recorded 156. Frame-job counts were 398 and 424. Player request cycles include simulator/bridge work and are not pure inference latency. Both runs checked idle CPU release and worker exit; no session failed. Two additional scheduled Foul Play battles, including same-session rematch, had already passed before reboot. The pre-reboot mixed attempt stopped at seven loaded bots because live available memory prevented admitting the eighth; the owner requested a reboot and that incomplete run is not counted as a pass.
+
+Evidence: ignored `out/scheduler-audit/` (`unit-post-reboot.log`, `syntax-final.log`, `eight-foul-post-reboot.log`, `eight-mixed-post-reboot.log`, `single-foul.log`). The first unit attempt used an incorrect simulator-root environment path; the corrected full run passed. No product correction was needed for that test configuration error.
+
+These are Windows development-host results with a six-thread scheduling budget, not an actual eight-vCPU VM benchmark or a hard OS thread limit. The test used 1 GiB live RAM headroom because this PC also hosts all eight client simulators; production retains max(1 GiB, 25%) headroom. The intended 8-vCPU / 16-GiB configuration is documented in [bots.md](bots.md#eight-battles-with-two-threads-per-bot): explicitly set eight sessions and two threads per bot, with at most six active inference threads and one Metamon session. Cloud performance, Linux/container operation and public-load behavior still need target-host testing. No deployment, VM creation, billing change, main integration, installer build or publication occurred.
+
+### Remaining release requirements
+
 **Apple credentials:** Developer ID Application certificate/private key plus notarization authentication. [mac-release.md](mac-release.md) gives the exact GitHub secret names and three supported local authentication routes. Do not paste keys/passwords into chat. No Apple credentials have been accessed.
 
 **Mac testing:** Build the approved main source, sign/notarize/staple it and test the final quarantined artifact on each advertised architecture and OS version. Include native menus/Command editing, notifications, login, file dialogs, quit/reopen, upgrades/profile retention, VoiceOver, sleep/reconnect, Showdex and fresh optional local bot installation/full battles. Only the Mac can establish hardened-runtime/JIT/helper/native-library compatibility.
