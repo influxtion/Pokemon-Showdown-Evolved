@@ -303,7 +303,7 @@ cd api && npm ci --omit=dev && npm run setup && npm start
 
 `npm run setup` installs Foul Play into `api/runtime` with `api/install.js`: it downloads and hash-checks everything into `runtime/staging`, builds the engine, runs the worker's `--check` and only then replaces `runtime/current`. A private Rust toolchain, if one was needed, is removed afterwards. The installed runtime is about 140 MB.
 
-To point a development launcher at a server, set `SHOWDOWN_PRACTICE_API_URL` (and `SHOWDOWN_PRACTICE_API_KEY` if the server has an `API_KEY`). Release builds read `CLOUD_API_URL` in `app/practice-engines.js`, currently the hosted server at `https://34-174-209-142.sslip.io`. If it is empty, the Practice page says the cloud is not set up.
+To point a development launcher at a server, set `SHOWDOWN_PRACTICE_API_URL` (and `SHOWDOWN_PRACTICE_API_KEY` if the server has an `API_KEY`). Release builds read `CLOUD_API_URL` in `app/practice-engines.js`. The audit branch now targets the owner's Ubuntu host at `https://35-209-23-208.sslip.io`; see [cloud-host.md](cloud-host.md) for configuration, billing limits and acceptance results. Existing published installers still use the previous host until an approved desktop release changes them. If the URL is empty, the Practice page says the cloud is not set up.
 
 ### Development setup
 

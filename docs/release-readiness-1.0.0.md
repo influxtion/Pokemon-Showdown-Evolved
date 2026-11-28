@@ -90,6 +90,16 @@ Evidence: ignored `out/scheduler-audit/` (`unit-post-reboot.log`, `syntax-final.
 
 These are Windows development-host results with a six-thread scheduling budget, not an actual eight-vCPU VM benchmark or a hard OS thread limit. The test used 1 GiB live RAM headroom because this PC also hosts all eight client simulators; production retains max(1 GiB, 25%) headroom. The intended 8-vCPU / 16-GiB configuration is documented in [bots.md](bots.md#eight-battles-with-two-threads-per-bot): explicitly set eight sessions and two threads per bot, with at most six active inference threads and one Metamon session. Cloud performance, Linux/container operation and public-load behavior still need target-host testing. No deployment, VM creation, billing change, main integration, installer build or publication occurred.
 
+### Owner-approved Ubuntu deployment, November 28
+
+The owner subsequently authorized creating and deploying the Ubuntu server while remaining on Google Cloud Free Trial, with no paid upgrade or automatic charging. The host is `showdown-bots-1` in `us-central1-a`, an `e2-custom-8-16384` (8 vCPUs / 16 GiB), with a 30 GiB balanced disk and Standard-tier static IPv4. The API is pinned to audit commit `a2bae1268905e9bfe34e92ac43cb80723a3a5857`. Configuration, costs and acceptance evidence are in [cloud-host.md](cloud-host.md).
+
+The new HTTPS origin is `https://35-209-23-208.sslip.io`. Two Foul Play Random Battles (15/16 turns) and two Metamon OU battles (15/14 turns), including same-session rematches, passed through the deployed systemd service with two threads per bot. Median worker decision times were 269 ms and 108 ms respectively; these are small acceptance samples, not public-load guarantees. External probes could not connect to SSH, the direct API or Caddy admin ports. The audit-branch desktop default now points to this host; previously published installers remain unchanged.
+
+Native capacity verification exposed a Unix build-permission issue: `mkdtemp` left the completed simulator's top-level server directory at mode 0700, preventing a different runtime user from loading it. The build now sets that completed public payload directory to 0755 before promotion. No installer was built. Final native capacity results are recorded in the host runbook.
+
+The console continued to show Free Trial and explicitly stated that trial expiry does not auto-charge. Expired resources may be deleted. No paid billing upgrade, commitment, main integration or release publication was performed.
+
 ### Remaining release requirements
 
 **Apple credentials:** Developer ID Application certificate/private key plus notarization authentication. [mac-release.md](mac-release.md) gives the exact GitHub secret names and three supported local authentication routes. Do not paste keys/passwords into chat. No Apple credentials have been accessed.
@@ -98,6 +108,6 @@ These are Windows development-host results with a six-thread scheduling budget, 
 
 **Windows launch:** Current source passes development-host acceptance. After main approval, produce the exact 1.0.0 installer and validate a clean standard-user Windows installation, upgrading an installed 0.4.0 profile, uninstall/reinstall, shortcuts, notifications, file dialogs and bot downloads. Verify installer/executable Authenticode signatures if signed. Apple credentials cannot sign Windows binaries. The prepared optional secrets are `WINDOWS_CERTIFICATE_P12_BASE64` and `WINDOWS_CERTIFICATE_PASSWORD`; hardware-backed/managed signing would need its own provider configuration. No Windows certificate was inspected, and an unsigned build must not be described as signed or guaranteed warning-free.
 
-**Owner facts:** Private privacy contact, cloud retention/deletion arrangements, branding/artwork rights and accurate marketing/support claims. The cloud outage itself remains outside this task at the owner's request.
+**Owner facts:** Private privacy contact and privacy-request handling, including provider-held records, branding/artwork rights and accurate marketing/support claims. The new project's configured logging/retention is now documented; the previous friend's cloud host remains outside this task.
 
 **Release approvals:** Review this branch, explicitly approve integration into main, then approve the exact public release copy and files before upload/publication. No part of the audit changed those standing approval requirements.
