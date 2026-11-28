@@ -13,6 +13,37 @@ spec.loader.exec_module(worker)
 
 
 class WorkerInputTests(unittest.IsolatedAsyncioTestCase):
+    async def test_scheduled_frame_ack_waits_until_next_read_including_pending_init(self):
+        frames = asyncio.Queue()
+        events = []
+        link = worker.Link(frames, lambda kind, **fields: events.append((kind, fields)),
+                           worker.room_pattern("gen9randombattle"), scheduled=True)
+        frame = ">battle-gen9randombattle-1\n|init|battle"
+        await frames.put((41, frame))
+        self.assertEqual(await link.wait_for_battle(), "battle-gen9randombattle-1")
+        self.assertEqual(await link.receive_message(), frame)
+        self.assertEqual(events, [], "replaying initial frame must retain its CPU reservation")
+        pending = asyncio.create_task(link.next_frame())
+        await asyncio.sleep(0)
+        self.assertEqual(events, [("processed", {"task": 41})])
+        self.assertFalse(pending.done(), "worker is now idle, waiting for another granted frame")
+        await frames.put((42, ">battle-gen9randombattle-1\n|turn|1"))
+        await pending
+        await frames.put(None)
+        with self.assertRaises(EOFError):
+            await link.next_frame()
+        self.assertEqual(events[-1], ("processed", {"task": 42}))
+
+    async def test_scheduled_reader_preserves_task_and_rejects_missing_grant(self):
+        frames = asyncio.Queue(maxsize=2)
+        data = b'{"type":"frame","task":7,"data":"one"}\n{"type":"frame","data":"ungranted"}\n'
+        reader = threading.Thread(target=worker.read_stdin,
+                                  args=(asyncio.get_running_loop(), frames, io.BytesIO(data), True), daemon=True)
+        reader.start()
+        self.assertEqual(await asyncio.wait_for(frames.get(), 2), (7, "one"))
+        self.assertIsNone(await asyncio.wait_for(frames.get(), 2))
+        await asyncio.to_thread(reader.join, 2)
+
     async def test_slow_engine_bounds_reader_and_preserves_frame_order(self):
         class Input:
             reads = 0

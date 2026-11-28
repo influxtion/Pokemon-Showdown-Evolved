@@ -13,7 +13,7 @@ const FRAME = `>${ROOM}\n|init|battle\n|title|Player vs. FoulPlay`;
 // Stands in for the Python worker: records stdin frames and lets a test emit events.
 function fakeWorkers() {
   const workers = [];
-  const launch = ({ threads, level, format }) => {
+  const launch = ({ threads, level, format, scheduled }) => {
     const child = new EventEmitter();
     child.stdin = new PassThrough();
     child.stdout = new PassThrough();
@@ -23,7 +23,7 @@ function fakeWorkers() {
     child.killed = false;
     child.kill = () => { if (!child.killed) { child.killed = true; setImmediate(() => child.emit('exit', 0)); } };
     child.emitEvent = event => child.stdout.write(`${JSON.stringify(event)}\n`);
-    child.ready = (fields = {}) => child.emitEvent({ type: 'ready', protocol: 1, bot: 'foulplay', level, format, threads, searchMs: 100, ...fields });
+    child.ready = (fields = {}) => child.emitEvent({ type: 'ready', protocol: 1, bot: 'foulplay', level, format, threads, searchMs: 100, ...(scheduled ? { scheduler: 1 } : {}), ...fields });
     let buffer = '';
     child.stdin.on('data', data => {
       buffer += data;
@@ -507,20 +507,132 @@ test('new Foul Play can use spare capacity behind only blocked Metamon tickets',
   assert.equal((await b.checkIn(waiting.ticket)).position, 1);
 });
 
-test('CPU reservations select eligible work and concurrent polls cannot exceed the budget', async t => {
-  const { url, api } = await start(t, { maxSessions: 8, trustProxy: true, resources: resourceOptions({ threads: 3 }) });
-  const [a,b,c,d] = [1,2,3,4].map(i => player(url, `10.3.0.${i}`));
-  const first = await a.createSession({ preset: 'balanced' });
-  const large = await b.createSession({ preset: 'balanced', queue: true });
-  assert.equal(large.queued, true);
-  const small = await c.createSession(foulOptions);
-  assert.equal(small.threads, 1);
-  const later = await d.createSession(foulOptions);
-  await a.deleteSession(first.id);
-  const replies = await Promise.all([b.checkIn(large.ticket), b.checkIn(large.ticket), d.checkIn(later.ticket)].map(p => p.catch(error => error)));
-  assert.equal(replies.filter(reply => reply.id).length, 1);
-  assert.equal([...api.sessions.values()].reduce((n,s) => n + s.threads, 0), 3);
-  assert.equal((await d.checkIn(later.ticket)).queued, true);
+async function until(predicate) {
+  for (let i = 0; i < 200; i++) {
+    if (predicate()) return;
+    await new Promise(resolve => setTimeout(resolve, 5));
+  }
+  assert.fail('Timed out waiting for worker state');
+}
+
+test('eight two-thread sessions share six compute threads, retaining FIFO order until processing really finishes', async t => {
+  const { client, api, workers } = await start(t, { maxSessions: 8, maxSessionsPerClient: 8, sessionBurst: 20,
+    resources: resourceOptions({ threads: 6, memoryMb: 8192 }) });
+  const sessions = await Promise.all(Array.from({ length: 8 }, () => client.createSession({ preset: 'balanced' })));
+  assert.equal(sessions.every(s => s.id && s.threads === 2), true);
+  assert.equal(api.sessions.size, 8);
+  assert.equal(workers.length, 3, 'only three model/engine startups at once');
+  const sockets = await Promise.all(sessions.map(s => client.connect(s.id)));
+  for (let i = 0; i < 8; i++) { await until(() => workers[i]); workers[i].ready(); }
+  await Promise.all(sockets.map(s => s.ready));
+  assert.equal((await client.info()).resources.work.threads, 0, 'idle sessions reserve memory, not CPU');
+  for (let i = 0; i < 8; i++) sockets[i].send(FRAME);
+  await until(() => workers.filter(w => w.frames.length).length === 3);
+  assert.deepEqual((await client.info()).resources.work, { active: 3, waiting: 5, threads: 6, limit: 6 });
+  workers[0].emitEvent({ type: 'choice', room: ROOM, choice: '/switch 1', rqid: '1' });
+  await new Promise(resolve => setTimeout(resolve, 15));
+  assert.equal(workers[3].frames.length, 0, 'choice emission alone must not release CPU');
+  sockets[0].send(`>${ROOM}\n|turn|2`);
+  for (let i = 0; i < 8; i++) {
+    await until(() => workers[i].frames.length === 1);
+    assert.ok((await client.info()).resources.work.threads <= 6);
+    workers[i].emitEvent({ type: 'processed', task: workers[i].frames[0].task });
+  }
+  await until(() => workers[0].frames.length === 2);
+  workers[0].emitEvent({ type: 'processed', task: workers[0].frames[1].task });
+  await until(() => [...api.sessions.values()].every(s => !s.pendingFrames.length));
+  assert.deepEqual((await client.info()).resources.work, { active: 0, waiting: 0, threads: 0, limit: 6 });
+});
+
+test('queued cancellation, worker crash and slow exit never leak or prematurely reuse compute slots', async t => {
+  const { client, workers } = await start(t, { maxSessions: 8, maxSessionsPerClient: 8, sessionBurst: 20,
+    resources: resourceOptions({ threads: 2, memoryMb: 8192 }) });
+  const first = await client.createSession({ preset: 'balanced' });
+  const cancelled = await client.createSession({ preset: 'balanced' });
+  const third = await client.createSession({ preset: 'balanced' });
+  await client.deleteSession(cancelled.id);
+  workers[0].kill = () => true;
+  await client.deleteSession(first.id);
+  assert.equal(workers.length, 1, 'terminating startup holds CPU until actual exit');
+  workers[0].emit('exit', 0);
+  assert.equal(workers.length, 2, 'cancelled startup is never launched');
+  workers[1].ready();
+  const socket = await client.connect(third.id);
+  await socket.ready;
+  socket.send(FRAME);
+  await until(() => workers[1].frames.length);
+  workers[1].emit('exit', 1);
+  await until(() => socket.closed);
+  assert.deepEqual((await client.info()).resources.work, { active: 0, waiting: 0, threads: 0, limit: 2 });
+});
+
+test('scheduled workers fail closed on missing capability and stale completion acknowledgements', async t => {
+  const { client, workers } = await start(t, { resources: resourceOptions() });
+  await client.createSession({ preset: 'balanced' });
+  workers[0].ready({ scheduler: undefined });
+  await until(() => workers[0].killed);
+  const next = await client.createSession({ preset: 'balanced' });
+  workers[1].ready();
+  const socket = await client.connect(next.id);
+  await socket.ready;
+  socket.send(FRAME);
+  await until(() => workers[1].frames.length);
+  const old = workers[1].frames[0].task;
+  workers[1].emitEvent({ type: 'processed', task: old });
+  socket.send(`>${ROOM}\n|turn|2`);
+  await until(() => workers[1].frames.length === 2);
+  workers[1].emitEvent({ type: 'processed', task: old });
+  await until(() => socket.closed);
+  assert.equal(socket.error.code, 'engine-failed');
+});
+
+test('stalled calculations time out but retain their reservation until exit', async t => {
+  const { client, workers } = await start(t, { workMs: 30, resources: resourceOptions({ threads: 2 }) });
+  const first = await client.createSession({ preset: 'balanced' });
+  workers[0].ready();
+  workers[0].kill = () => true;
+  const socket = await client.connect(first.id);
+  await socket.ready;
+  socket.send(FRAME);
+  await until(() => socket.closed);
+  assert.equal(socket.error.code, 'work-timeout');
+  assert.equal((await client.info()).resources.work.threads, 2);
+  workers[0].emit('exit', 0);
+  assert.equal((await client.info()).resources.work.threads, 0);
+});
+
+test('pending frame buffers and work queue wait times are bounded', async t => {
+  let time = 0;
+  const { client, workers, api } = await start(t, { maxSessionsPerClient: 3, workQueueMs: 100,
+    now: () => time, resources: resourceOptions({ threads: 2 }) });
+  const first = await client.createSession({ preset: 'balanced' });
+  workers[0].ready();
+  const socket = await client.connect(first.id);
+  await socket.ready;
+  socket.send(FRAME);
+  await until(() => workers[0].frames.length);
+  const queued = await client.createSession({ preset: 'balanced' });
+  time = 101; api.sweep();
+  await assert.rejects(client.session(queued.id), { code: 'session-not-found' });
+  for (let i = 0; i < 66; i++) socket.send(`>${ROOM}\n|turn|${i}`);
+  await until(() => socket.closed);
+  assert.equal(socket.error.code, 'rate-limited');
+});
+
+test('pending frame memory is bounded by UTF-8 bytes even below the frame-count cap', async t => {
+  const { client, workers } = await start(t, { maxFrameBytes: 256, resources: resourceOptions({ threads: 2 }) });
+  const session = await client.createSession({ preset: 'balanced' });
+  workers[0].ready();
+  const socket = await client.connect(session.id);
+  await socket.ready;
+  socket.send(FRAME);
+  await until(() => workers[0].frames.length);
+  const frame = `>${ROOM}\n|c|Player|${'界'.repeat(110)}`;
+  assert.ok(frame.length < 256);
+  for (let i = 0; i < 4; i++) socket.send(frame);
+  await until(() => socket.closed);
+  assert.equal(socket.error.code, 'rate-limited');
+  assert.equal(workers[0].frames.length, 1, 'buffered frames never bypass the active job');
 });
 
 test('memory reservations, live headroom and pending startup memory block admission until safe', async t => {

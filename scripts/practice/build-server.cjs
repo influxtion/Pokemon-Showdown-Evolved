@@ -89,6 +89,9 @@ function buildServer(target) {
     const descriptor = { repository, revision, packageLockSha256, buildNode: process.version };
     fs.writeFileSync(path.join(staging, 'SOURCE.json'), `${JSON.stringify(descriptor, null, 2)}\n`);
     if (fs.existsSync(destination)) throw new Error('Showdown server output already exists.');
+    // mkdtemp starts at 0700 on Unix; the finished public payload must also be
+    // readable by the account running an installation built by another user.
+    if (process.platform !== 'win32') fs.chmodSync(staging, 0o755);
     fs.renameSync(staging, destination);
     return descriptor;
   } finally {

@@ -98,6 +98,7 @@ def arguments(argv=None):
     # against each other under different names.
     parser.add_argument("--account", default=BOT)
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--scheduled", action="store_true")
     args = parser.parse_args(argv)
     if not args.source.is_absolute() or not (args.source / "fp" / "run_battle.py").is_file():
         parser.error("--source must be the absolute path of a Foul Play checkout")
@@ -277,7 +278,7 @@ def read_team(source, text):
 class Link:
     """Stands in for Foul Play's websocket client. Frames arrive from stdin, choices leave on stdout."""
 
-    def __init__(self, frames, emit, room):
+    def __init__(self, frames, emit, room, scheduled=False):
         self.frames = frames
         self.emit = emit
         self.pattern = room
@@ -285,11 +286,21 @@ class Link:
         self.turn = 0
         self.thinking_since = None
         self.pending = []
+        self.scheduled = scheduled
+        self.task = None
 
     async def next_frame(self):
+        # The pinned upstream battle loop awaits all parsing/search work before
+        # asking for its next frame. Acknowledging here covers preview, ordinary
+        # decisions, wait-only frames, battle end and rematches alike.
+        if self.task is not None:
+            self.emit("processed", task=self.task)
+            self.task = None
         frame = await self.frames.get()
         if frame is None:
             raise EOFError
+        if self.scheduled:
+            self.task, frame = frame
         return frame
 
     async def wait_for_battle(self):
@@ -343,7 +354,7 @@ class Link:
         return
 
 
-def read_stdin(loop, frames, stdin):
+def read_stdin(loop, frames, stdin, scheduled=False):
     def put(value):
         pending = frames.put(value)
         try:
@@ -370,7 +381,10 @@ def read_stdin(loop, frames, stdin):
         if not isinstance(message, dict) or message.get("type") == "stop":
             break
         if message.get("type") == "frame" and isinstance(message.get("data"), str):
-            if not put(message["data"]):
+            task = message.get("task")
+            if scheduled and (type(task) is not int or task < 1 or task > 9007199254740991):
+                break
+            if not put((task, message["data"]) if scheduled else message["data"]):
                 return
     put(None)
 
@@ -392,10 +406,10 @@ async def serve(args, emit, team):
 
     frames = asyncio.Queue(maxsize=MAX_QUEUED_FRAMES)
     stdin = sys.stdin.buffer
-    threading.Thread(target=read_stdin, args=(asyncio.get_running_loop(), frames, stdin), daemon=True).start()
+    threading.Thread(target=read_stdin, args=(asyncio.get_running_loop(), frames, stdin, args.scheduled), daemon=True).start()
     emit("ready", protocol=PROTOCOL, bot="foulplay", level=args.level, format=args.format, threads=args.threads,
-         searchMs=LEVELS[args.level]["searchMs"])
-    link = Link(frames, emit, room_pattern(args.format))
+         searchMs=LEVELS[args.level]["searchMs"], **({"scheduler": 1} if args.scheduled else {}))
+    link = Link(frames, emit, room_pattern(args.format), args.scheduled)
     while True:
         try:
             room = await link.wait_for_battle()

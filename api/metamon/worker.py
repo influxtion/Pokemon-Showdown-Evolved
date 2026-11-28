@@ -82,7 +82,7 @@ def load(runtime, threads):
     return model, policy
 
 
-def serve(runtime, emit, check=False, threads=1):
+def serve(runtime, emit, check=False, threads=1, scheduled=False):
     model, policy = load(runtime, threads)
     import torch
     import numpy as np
@@ -91,7 +91,8 @@ def serve(runtime, emit, check=False, threads=1):
     if check:
         emit("checked")
         return
-    emit("ready", protocol=1, bot="metamon", level="trained", format="gen9ou", threads=threads, searchMs=0)
+    emit("ready", protocol=1, bot="metamon", level="trained", format="gen9ou", threads=threads, searchMs=0,
+         **({"scheduler": 1} if scheduled else {}))
     battle = None
     room = None
     seen = set()
@@ -99,7 +100,13 @@ def serve(runtime, emit, check=False, threads=1):
     previous_action = None
     step = 0
     hidden = None
+    task = None
     while True:
+        # All model operations above the next read are synchronous; completion is
+        # acknowledged even for frames without a decision, before waiting idle.
+        if task is not None:
+            emit("processed", task=task)
+            task = None
         line = sys.stdin.buffer.readline(MAX_LINE + 1)
         if not line:
             return
@@ -108,6 +115,10 @@ def serve(runtime, emit, check=False, threads=1):
         message = json.loads(line)
         if message.get("type") == "stop":
             return
+        if scheduled:
+            task = message.get("task")
+            if type(task) is not int or not 1 <= task <= 9007199254740991:
+                raise ValueError("Invalid work task")
         frame = message.get("data")
         if message.get("type") != "frame" or not isinstance(frame, str):
             raise ValueError("Invalid frame")
@@ -179,6 +190,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--runtime", type=Path, required=True)
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--scheduled", action="store_true")
     parser.add_argument("--threads", type=int, default=1, choices=range(1, 5))
     args = parser.parse_args()
     output = sys.stdout
@@ -186,7 +198,7 @@ def main():
         print(json.dumps({"type": kind, **fields}), file=output, flush=True)
     sys.addaudithook(no_network)
     with redirect_stdout(sys.stderr):
-        serve(args.runtime.resolve(), emit, args.check, args.threads)
+        serve(args.runtime.resolve(), emit, args.check, args.threads, args.scheduled)
 
 
 if __name__ == "__main__":
