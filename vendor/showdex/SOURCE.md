@@ -28,9 +28,19 @@ prefixes retained by this pinned build, without depending on generated hashes.
 Recheck these selectors and both calculator themes when updating Showdex. This
 stylesheet does not change the generated bundle or the asset manifest.
 
-The November 27, 2026 dependency patch pins lodash/lodash-es 4.18.1, uuid 13.0.1,
-qs 6.16.1, ua-parser-js 2.0.10 and i18next 26.3.4. Both patches and the modified
-package.json/pnpm-lock.yaml are included in the corresponding source archive.
+The November 28, 2026 dependency patch retains the production security pins
+(lodash/lodash-es 4.18.1, uuid 13.0.1, qs 6.16.1, ua-parser-js 2.0.10 and
+i18next 26.3.4), refreshes the frozen build/development tree, and pins glob
+14.0.2 and TypeScript ESLint 8.74.0. Scoped overrides select tmp 0.2.7 for
+external-editor, UUID 11.1.1 for SockJS (retaining CommonJS), and Vite 8.1.6
+for Vitest 4.1.12. Vitest supports Vite 8; the production bundle uses Webpack.
+The upstream logger test double also supplies the existing `shouldCapture`
+method, so its assertions reach the capture sink instead of a caught TypeError.
+Both patches, the modified package.json/pnpm-lock.yaml and that corrected test
+are included in the corresponding source archive. Full and production pnpm
+audits reported zero advisories, all 115 Showdex tests passed, and the normal
+production build reproduced all 57 asset hashes. This is advisory coverage at
+verification time, not a guarantee against unknown vulnerabilities.
 
 The pinned build inputs are `BUILD_DATE=1A000000000`,
 `UUID_STANDALONE_NAMESPACE=4f7f1e80-1008-4f00-a7c1-113311331133`,

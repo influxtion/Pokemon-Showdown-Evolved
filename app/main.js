@@ -114,6 +114,8 @@ let replayDirty = false;
 let exportingReplays = false;
 let confirmingClose = false;
 let allowClose = false;
+let quitRequested = false;
+app.on('before-quit', event => { if (!event.defaultPrevented) quitRequested = true; });
 let maintenance = false;
 let preparingPractice = 0;
 let logger = null;
@@ -404,6 +406,9 @@ function createWindow() {
     if (confirmingClose) return;
     confirmingClose = true;
     (async () => {
+      // Let Electron finish cancelling the first close/quit before resuming it,
+      // even when there is no dialog to await.
+      await new Promise(resolve => setImmediate(resolve));
       if (maintenance) return;
       if (replayDirty && !(await confirmDiscardReplay())) return;
       if (localEngine?.installing || metamonEngine?.installing) {
@@ -419,9 +424,10 @@ function createWindow() {
       if (settings.get('confirmOnClose') && !(await confirmClientInterruption('Close app', 'Close the app?'))) return;
       if (win) {
         allowClose = true;
-        win.close();
+        if (quitRequested) app.quit();
+        else win.close();
       }
-    })().catch(() => {}).finally(() => { confirmingClose = false; });
+    })().catch(() => {}).finally(() => { confirmingClose = false; quitRequested = false; });
   });
 
   win.once('ready-to-show', () => {
@@ -445,6 +451,7 @@ function createWindow() {
     win = null;
     client = null;
     allowClose = false;
+    replayDirty = false;
   });
   const pages = { home: 'index.html', showdown: 'play.html', replays: 'replays.html' };
   win.loadFile(path.join(RENDERER_DIR, pages[settings.get('startPage')] || 'index.html'));

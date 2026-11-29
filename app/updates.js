@@ -41,7 +41,8 @@ class Updates extends EventEmitter {
     // Never attach an install-on-quit hook, even after downloading successfully.
     updater.autoInstallOnAppQuit = false;
     updater.allowDowngrade = false;
-    updater.allowPrerelease = true; // This app currently follows the public preview releases.
+    // Stable installations stay on stable releases; preview installations keep their channel.
+    updater.allowPrerelease = /^\d+\.\d+\.\d+-[0-9A-Za-z]/.test(version);
     updater.disableWebInstaller = true;
     updater.logger = null;
     updater.on('download-progress', progress => this.set({ phase: 'downloading', percent: Math.max(0, Math.min(100, Math.round(progress.percent || 0))) }));

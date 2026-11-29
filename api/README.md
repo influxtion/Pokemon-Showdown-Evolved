@@ -28,6 +28,8 @@ npm start         # http://127.0.0.1:8787
 
 `npm run status` reports what is installed. To update after pulling new pins, run `npm run setup` again and then restart. The new build goes to `runtime/staging` and replaces `runtime/current` only after its self-check passes, for Random Battle and for OU.
 
+The standalone server refuses to start with an outdated Foul Play runtime or an outdated configured Metamon runtime. After updating server source, refresh Foul Play with `npm run setup` and configured Metamon with `npm run setup:metamon` before restarting. For custom runtime locations, pass the matching `-- --dir <path>` to each setup command. Startup does not automatically download or replace runtimes.
+
 Setup also downloads everything Foul Play would otherwise fetch during a battle, because the worker has no network access: the Random Battle sets and, for OU, Smogon's monthly usage stats (`gen9ou-0`), Showdown's sample sets and Foul Play's own set and move data. Each file is pinned by SHA-256 in `lock.json` (`ouData`).
 
 The 1.0.0 installer also checks artifact hashes for the pinned Python dependencies and Maturin build backend, downloads the hash-pinned poke-engine source archive and builds it with Cargo `--locked` and no unpinned pip build environment. Downloads have a streamed size limit (the declared model size, otherwise 1 GiB) and a 15-minute timeout. Existing local downloads must be updated when their recorded pins differ from the app's current pins. These checks do not make native output byte-identical across different system compilers.

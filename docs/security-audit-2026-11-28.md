@@ -1,10 +1,31 @@
 # v1.0.0 security and bug audit
 
-Audited November 28, 2026, against fetched main **ac3cb40d13a635f3888e4304f0db65d950365a6e**. Audit records are on `fix/v1-release-security-audit`. Application source, dependency pins, main, deployed services and published releases were not changed. No installers were built. This is an audit report, not a record of completed repairs.
+Audited November 28, 2026, against fetched main **ac3cb40d13a635f3888e4304f0db65d950365a6e**. The original report-only audit was committed as `3acc6e9` on `fix/v1-release-security-audit`. The owner subsequently requested fixes; the repair record below supersedes the original open disposition of A1–A5. The finding descriptions retain the original baseline behavior and evidence. Main, deployed services and published releases were not changed. No installers were built.
 
-**Recommendation: do not give v1.0.0 final release sign-off yet.** Resolve or explicitly disposition the findings below, then validate the actual release artifacts on their advertised platforms. No critical/high-severity exploit of the shipped desktop app was established. There are known advisory findings in Showdex's development/build dependency tree; a clean production dependency audit does not cover those tools. Passing tests does not establish that the app is vulnerability-free.
+**Recommendation: do not give v1.0.0 final release sign-off yet.** The five findings are repaired on this branch, but the exact artifacts, native platforms, authenticated flows and owner facts under Remaining release acceptance still need validation. No critical/high-severity exploit of the shipped desktop app was established. The original Showdex build/development advisory findings are now cleared by the updated frozen tree. Passing tests does not establish that the app is vulnerability-free.
 
-## Findings
+## Repair verification — November 28, 2026
+
+| Finding | Implemented repair |
+| --- | --- |
+| A1 | Refreshed Showdex build/development dependencies, aligned TypeScript ESLint at 8.74.0, selected glob 14.0.2, and scoped overrides for external-editor/tmp 0.2.7, SockJS/UUID 11.1.1 and Vitest/Vite 8.1.6. Full and production pnpm advisory scans both report zero. The original production security pins remain. |
+| A2 | Standalone API exits before listening when either Foul Play or configured Metamon has an obsolete manifest identity. Errors identify the setup command; custom runtime paths are documented. Child-process tests exercise each stale identity and a current-manifest startup control with inert fixtures. |
+| A3 | Preserve Quit intent across asynchronous close guards, resume `app.quit()` only after approval, and clear the intent on cancellation. Yield one event-loop turn so a clean quit without any dialog also lets Electron finish cancelling the first close before retrying. Repeated Quit shares the pending confirmation. |
+| A4 | Reset replay dirty state in the window's `closed` handler. Accepting discard followed by a cancelled download guard retains dirty state; actual destruction clears it before activation recreates the window. |
+| A5 | Stable installations receive stable updates only. Preview installations retain preview eligibility. The installed GitHub provider is tested against mixed stable/beta feeds, including stable build metadata; downgrades remain disabled and installation remains confirmed. |
+
+Fresh repair evidence is under ignored `out/security-audit-fixes/`:
+
+- Syntax and **317 unit/API tests passed, zero skipped** (`syntax-final.log`, `unit-final.log`).
+- **16 Electron desktop suites passed** (`desktop.log`), including updater download/hash/IPC protections and both lifecycle suites. The existing test-only painted-window helper was used for deterministic captures. The Mac lifecycle test additionally covers dirty-note/download/battle refusals, repeated Quit, ordinary close/reopen, and clean Quit with no awaited dialog (`mac-lifecycle-final.log`). These exercise the production macOS branch on Windows, not a native Mac.
+- **Three integration suites passed** (`live.log`): live guest Showdex, calculator dock, and a real loopback Foul Play battle with Showdex, including moves/switches, Tera, rematch, view retention and cleanup. No signed-in account actions, messages, challenges or public player battles were sent.
+- **115 Showdex upstream tests passed** (`showdex-unit-final.log`). The first run exposed an incomplete upstream logger mock: it omitted `teledex.shouldCapture`, causing a caught TypeError before capture assertions. The patch supplies that existing method in the test double; production logging source is unchanged.
+- Full and production Showdex dependency scans report **zero advisories** (`showdex-audit-final.json`, `showdex-audit-production.json`). Scoped CommonJS UUID/SockJS and temporary-file overrides also passed API smoke checks. Existing upstream lint peer-range warnings remain; no claim is made that upstream's legacy lint configuration passes with its current ESLint major.
+- The deliberate manifest update was followed by normal frozen builds that reproduced **all 57 runtime asset hashes** (`showdex-build-reproduce.log`, `showdex-build-final.log`). Only `main.js` changed in the runtime manifest; its SHA-256 is `64a9083256b1642ac140a6909ae1ddde97b029036743fb34ed8b182ca7f14b6f`. The final source archive matches the patched package, lockfile and logger test (`showdex-source-parity.json`); lockfile SHA-256 is `3b828b2ce76e4bbe884645305df29fc508147c9a9ab6bc094d823cdf9afafe01`. No manifest-verification bypass was added.
+
+Repairs are source changes on the audit branch. A2 is not deployed to the Ubuntu server, and installed apps do not acquire these fixes until an approved release. A prior optional Showdex payload no longer matching the new asset manifest must be installed again through Settings; integrity checks remain in force. Native Mac and exact installer acceptance remain outstanding. Main integration, deployment and publication require separate owner approval.
+
+## Original findings at ac3cb40
 
 ### A1 — P2: Showdex's full build dependency tree retains known advisories
 

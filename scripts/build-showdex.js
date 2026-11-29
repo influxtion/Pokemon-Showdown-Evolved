@@ -46,7 +46,7 @@ function removeInside(base, target) {
 }
 
 function patchSource() {
-  run('git', ['restore', '--', 'src/main.ts', '.env', 'package.json', 'pnpm-lock.yaml'], SOURCE);
+  run('git', ['restore', '--', 'src/main.ts', '.env', 'package.json', 'pnpm-lock.yaml', 'src/utils/debug/logger.test.ts'], SOURCE);
   const patch = path.join(VENDOR, 'patches', 'desktop-ready.patch');
   run('git', ['apply', '--check', patch], SOURCE);
   run('git', ['apply', patch], SOURCE);
