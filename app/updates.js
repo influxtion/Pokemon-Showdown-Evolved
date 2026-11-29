@@ -4,7 +4,7 @@ const { EventEmitter } = require('node:events');
 
 const RELEASES_URL = 'https://github.com/influxtion/Pokemon-Showdown-Launcher-App/releases';
 
-// Unknown state blocks installation, including a disconnected client and delayed player names.
+// Local work stays protected; an unavailable Showdown client must not prevent updates.
 function restartBlocker({ session, dirty, busy, practice }) {
   if (dirty) return 'Save or discard your unsaved replay note before updating.';
   if (busy) return 'Wait for the current operation to finish before updating.';
@@ -12,7 +12,9 @@ function restartBlocker({ session, dirty, busy, practice }) {
     return 'Finish or leave your practice battle before updating.';
   }
   if (!session?.ready || !session.connected || !Array.isArray(session.rooms) || !session.search) {
-    return 'Reconnect to Showdown so the app can check for active battles before updating.';
+    // Disconnected rooms/searches may be stale. The explicit restart confirmation
+    // remains available even when the site never loaded or its state read failed.
+    return '';
   }
   if (session.rooms.some(room => (room.battle || room.id?.startsWith('battle-')) && !room.ended)) {
     return 'Finish or close your open battles before updating.';

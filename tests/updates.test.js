@@ -49,10 +49,9 @@ test('battle or unsaved draft appearing during confirmation prevents restart', a
     assert.equal(f.updates.status().phase, 'ready');
   }
 });
-test('unknown, disconnected, searching, challenged, spectating, and practice states block', () => {
+test('connected battles, searches, challenges, drafts, busy work and practice block', () => {
   assert.equal(restartBlocker({ session: session() }), '');
-  for (const change of [{ dirty: true }, { busy: true }, { session: null },
-    { session: { ...session(), connected: false } },
+  for (const change of [{ dirty: true }, { busy: true },
     { session: { ...session(), rooms: [{ id: 'battle-gen9ou-1', battle: false, ended: false }] } },
     { session: { ...session(), rooms: [{ battle: true, players: [], ended: false }] } },
     { session: { ...session(), search: { pending: true } } },
@@ -62,6 +61,39 @@ test('unknown, disconnected, searching, challenged, spectating, and practice sta
     assert.ok(restartBlocker({ session: session(), ...change }));
   }
   assert.equal(restartBlocker({ session: { ...session(), rooms: [{ battle: true, ended: true }] }, practice: { state: 'ready', battle: { finished: true } } }), '');
+});
+
+test('unavailable Showdown permits confirmed updates without bypassing local guards', async () => {
+  const stale = { ...session(), connected: false, rooms: [{ battle: true, ended: false }],
+    search: { pending: true, formats: ['gen9ou'] }, messages: [{ challenge: { dir: 'out' } }] };
+  for (const state of [null, { ready: false, rooms: [] }, { ...session(), ready: false },
+    { ...session(), connected: false }, stale]) {
+    let confirms = 0;
+    const f = fixture({ checkSafe: async () => restartBlocker({ session: state }),
+      confirm: async () => { confirms++; return true; } });
+    await f.updates.check();
+    assert.equal((await f.updates.restart()).ok, true);
+    assert.equal(confirms, 1);
+    assert.equal(f.counts().installs, 1);
+    for (const local of [{ dirty: true }, { busy: true }, { practice: { state: 'starting' } },
+      { practice: { state: 'ready', battle: { finished: false } } }]) {
+      assert.ok(restartBlocker({ session: state, ...local }));
+    }
+  }
+});
+
+test('a disconnected confirmation permits restart, but a reconnected active battle blocks it', async () => {
+  for (const reconnect of [false, true]) {
+    let state = { ...session(), connected: !reconnect };
+    const f = fixture({ checkSafe: async () => restartBlocker({ session: state }),
+      confirm: async () => {
+        state = { ...session(), connected: reconnect, rooms: [{ battle: true, ended: false }] };
+        return true;
+      } });
+    await f.updates.check();
+    assert.equal((await f.updates.restart()).ok, !reconnect);
+    assert.equal(f.counts().installs, reconnect ? 0 : 1);
+  }
 });
 test('network/checksum failures keep the app open, allow retry, and never mark ready', async () => {
   const f = fixture();

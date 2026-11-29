@@ -99,12 +99,23 @@ app.whenReady().then(async () => {
     assert.match((await restart()).error, /search/);
     await client().executeJavaScript("app.rooms[''].searching=false; void 0");
     onConfirm = async () => { await client().executeJavaScript("app.isDisconnected=true; void 0"); };
-    assert.match((await restart()).error, /Reconnect/);
-    assert.equal(installed, 0);
-    await client().executeJavaScript("app.isDisconnected=false; void 0");
-    onConfirm = async () => {};
     assert.equal((await restart()).ok, true);
     assert.equal(installed, 1);
+    onConfirm = async () => {};
+    await client().executeJavaScript("app.rooms['battle-gen9ou-1'] = {id:'battle-gen9ou-1', battle:{ended:false}}; app.rooms[''].searching=['gen9ou']; void 0");
+    assert.equal((await restart()).ok, true);
+    assert.equal(installed, 2);
+    // An outage/Cloudflare error page has no Showdown app or readable session.
+    await client().executeJavaScript("window.savedTestApp=window.app; delete window.app; document.body.textContent='Website unavailable'; void 0");
+    assert.equal((await restart()).ok, true);
+    assert.equal(installed, 3);
+    onConfirm = async () => { await client().executeJavaScript("window.app=window.savedTestApp; app.isDisconnected=false; void 0"); };
+    assert.match((await restart()).error, /battles/);
+    assert.equal(installed, 3);
+    await client().executeJavaScript("delete app.rooms['battle-gen9ou-1']; app.rooms[''].searching=false; void 0");
+    onConfirm = async () => {};
+    assert.equal((await restart()).ok, true);
+    assert.equal(installed, 4);
     const { PracticeTeams } = require('../app/practice-teams');
     const oldCheck = PracticeTeams.prototype.check;
     const preparations = [];
@@ -133,7 +144,7 @@ app.whenReady().then(async () => {
       assert.equal(await run('document.documentElement.scrollWidth <= innerWidth'), true);
       fs.writeFileSync(path.join(__dirname, '..', 'out', 'updates-desktop', `${theme}.png`), (await win.webContents.capturePage()).toPNG());
     }
-    console.log('PASS updates: real download/hash/version checks, no quit hook, UI, drafts, battles, search, confirmation race');
+    console.log('PASS updates: real download/hash/version checks, no quit hook, UI, drafts, battles, search, offline/unavailable client restart and reconnect race');
     controller.dispose(); app.exit(0);
   } catch (error) { console.error(error); server?.close(); app.exit(1); }
 });
