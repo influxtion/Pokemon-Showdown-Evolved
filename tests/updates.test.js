@@ -20,7 +20,7 @@ test('downloads without ever installing automatically or on ordinary exit', asyn
   assert.equal(f.updater.autoInstallOnAppQuit, false);
   assert.equal(f.updater.autoDownload, false);
   assert.equal(f.updater.allowDowngrade, false);
-  assert.equal(f.updater.allowPrerelease, true);
+  assert.equal(f.updater.allowPrerelease, false);
   await f.updates.check();
   assert.equal(f.updates.status().phase, 'ready');
   await f.updates.check();
@@ -38,6 +38,29 @@ test('restart is explicit, checked twice, and cancellable', async () => {
   await cancelled.updates.check();
   assert.equal((await cancelled.updates.restart()).cancelled, true);
   assert.equal(cancelled.counts().installs, 0);
+});
+
+test('GitHub stable releases exclude previews; preview installations retain their channel', async () => {
+  const { GitHubProvider } = require('electron-updater/out/providers/GitHubProvider');
+  const { parse } = require('semver');
+  for (const [version, expected] of [['1.0.0', '1.0.1'], ['1.0.0+build-beta', '1.0.1'], ['1.1.0-beta.0', '1.1.0-beta.1']]) {
+    const { updater } = fixture({ version });
+    updater.currentVersion = parse(version);
+    const requests = [];
+    const provider = new GitHubProvider({ owner: 'fixture', repo: 'fixture' }, updater, {
+      platform: 'win32', executor: { request: async options => {
+        requests.push(options.path);
+        if (options.path.endsWith('.atom')) return '<feed><entry><title>Preview</title><link href="https://github.com/fixture/fixture/releases/tag/v1.1.0-beta.1"/><content>Preview</content></entry><entry><title>Stable</title><link href="https://github.com/fixture/fixture/releases/tag/v1.0.1"/><content>Stable</content></entry></feed>';
+        if (options.path.endsWith('/latest')) return '{"tag_name":"v1.0.1"}';
+        if (options.path.endsWith('/beta.yml')) return 'version: 1.1.0-beta.1\nfiles: []\n';
+        assert.ok(options.path.endsWith('/v1.0.1/latest.yml'));
+        return 'version: 1.0.1\nfiles: []\n';
+      } },
+    });
+    assert.equal((await provider.getLatestVersion()).version, expected);
+    assert.equal(requests.some(route => route.endsWith('/beta.yml')), expected.includes('beta'));
+    assert.equal(updater.allowDowngrade, false);
+  }
 });
 test('battle or unsaved draft appearing during confirmation prevents restart', async () => {
   for (const message of ['Finish your battle.', 'Save your note.']) {

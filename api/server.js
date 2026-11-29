@@ -605,12 +605,13 @@ async function main() {
   const runtimeDir = path.resolve(process.env.RUNTIME_DIR || path.join(__dirname, 'runtime'));
   const runtime = inspect(runtimeDir);
   if (!runtime.installed) throw new Error(`Foul Play is not installed in ${runtimeDir}. Run "npm run setup" first.`);
-  if (!runtime.current) console.warn('The installed Foul Play runtime is older than lock.json. Run "npm run setup" to update it.');
+  if (!runtime.current) throw new Error('The installed Foul Play runtime is outdated. Run "npm run setup" to update it before starting the server.');
   let metamonRuntime = null;
   if (process.env.METAMON_RUNTIME_DIR) {
     const { MetamonRuntime } = require('./metamon/install');
     const installed = new MetamonRuntime({ dir: process.env.METAMON_RUNTIME_DIR }).inspect();
     if (!installed.installed) throw new Error('Metamon is not installed in METAMON_RUNTIME_DIR.');
+    if (!installed.current) throw new Error('The installed Metamon runtime is outdated. Run "npm run setup:metamon" to update it before starting the server.');
     metamonRuntime = installed;
   }
   const resources = require('./resources').hostResources();
