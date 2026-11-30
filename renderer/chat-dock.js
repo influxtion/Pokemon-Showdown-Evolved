@@ -3,15 +3,16 @@
 // The chat column on the right of every launcher page (app/chat-dock.js). The page makes room for
 // it and main lays the Showdown client's chat over it, so the chat never covers the page.
 // Loaded in <head>: the column is reserved before the first paint, at the width the last page used,
-// and corrected once settings arrive.
+// and corrected once settings arrive. The width is kept per session: the app always starts with
+// the column folded (app/main.js), so a new launch starts from the folded strip.
 window.ChatDock = (() => {
   const root = document.documentElement;
   const KEY = 'chatDock.width';
   const DEFAULT_WIDTH = 320;
   const FOLDED_WIDTH = 40; // app/chat-dock.js
-  let width = DEFAULT_WIDTH;
+  let width = FOLDED_WIDTH;
   try {
-    const saved = localStorage.getItem(KEY);
+    const saved = sessionStorage.getItem(KEY);
     if (saved !== null && /^(0|[1-9]\d{0,3})$/.test(saved)) width = Number(saved);
   } catch {}
   let column = null;
@@ -22,7 +23,8 @@ window.ChatDock = (() => {
     width = next;
     root.style.setProperty('--chat-dock-w', `${width}px`);
     root.classList.toggle('chat-docked', width > 0);
-    try { localStorage.setItem(KEY, String(width)); } catch {}
+    root.classList.toggle('chat-folded', width === FOLDED_WIDTH);
+    try { sessionStorage.setItem(KEY, String(width)); } catch {}
     schedule();
     // Views that span the column (play.js, practice-battle.js) measure again.
     document.dispatchEvent(new CustomEvent('chat-dock-change'));

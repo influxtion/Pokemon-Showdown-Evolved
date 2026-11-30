@@ -23,7 +23,7 @@ const homeAppearance = require('../renderer/home-appearance-options');
 const DEFAULTS = Object.freeze({
   theme: 'system', startPage: 'home', confirmOnClose: true, showdexEnabled: false, showdexPrompted: false, notifyMessages: true, homeLayout: null,
   battleStyle: 'launcher', practiceEngine: 'cloud', metamonEngine: 'cloud', battleWidth: 640,
-  chatDock: true, chatDockRoom: dock.DEFAULT_ROOM, chatDockWidth: dock.DEFAULT_WIDTH, chatDockFolded: false,
+  chatDock: true, chatDockRoom: dock.DEFAULT_ROOM, chatDockWidth: dock.DEFAULT_WIDTH, chatDockFolded: true,
   ...homeAppearance.defaults,
 });
 const KEYS = new Set(Object.keys(DEFAULTS));

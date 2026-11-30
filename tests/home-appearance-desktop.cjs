@@ -162,7 +162,9 @@ return { minimum, worst }; })()`);
         })()`);
         assert.equal(geometry.overflow, false, layout + ' no overflow');
         assert.equal(geometry.fits, true, 'top bar fits');
-        assert.ok(Math.abs(geometry.top - 20) < 1 && Math.abs(geometry.below - 20) < 1, 'daily gaps stay compact');
+        // Short windows (under 820px) tighten Classic's row gap to 10px so it fits without scrolling.
+        const below = layout === 'classic' && height < 820 ? 10 : 20;
+        assert.ok(Math.abs(geometry.top - 20) < 1 && Math.abs(geometry.below - below) < 1, 'daily gaps stay compact');
         await run("document.querySelector('#news .post-toggle').click(); 0");
         assert.equal(await run("getComputedStyle(document.querySelector('#news .post-text')).display"), 'none', 'expanded news hides repeated summary');
         assert.equal(await run("document.querySelector('#news .post-body').hidden"), false);
