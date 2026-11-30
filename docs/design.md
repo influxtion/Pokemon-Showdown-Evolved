@@ -290,12 +290,12 @@ One chat room stays on screen while the player moves between pages, battles and 
   - *Battles:* when the battle's field column, a 300px log and the chat column do not fit side by side (`BATTLE_MIN`, 1008px beside the chat), the chat stacks under the battle log, which gives up the bottom of its column. A practice battle is a separate view; it leaves the same column or stack free, reports where on its console, and the client view is laid over that space, above the practice view.
 - **Picking the room:** the column's header lists the joined chat rooms; the choice is saved as `chatDockRoom`. A room not yet joined is joined in the background once per client load as soon as the client has a name; a room the player leaves is not rejoined, and the header offers **Join**. The docked room has no tab and is skipped by Ctrl+Tab and Ctrl+1–9; if the client focuses it, the page goes back to the room shown before.
 - **Popups:** a user card or other client popup opened from the column would not fit in it. While one is open, the view widens over the page, see-through (`setBackgroundColor('#00000000')`), and dims the page behind it; the chat stays where it was. Popups placed for the narrow view move with it. The view shrinks back when the last popup closes.
-- **Folding:** the arrow in the column's header folds it to a 40px strip (`chatDockFolded`, kept across restarts); the page takes the width back, and battles never stack while it is folded. The strip's button opens it again and shows a dot when the room has new messages.
+- **Folding:** the arrow in the column's header folds it to a 40px strip (`chatDockFolded`). The column always starts folded: main folds it at every launch, so opening it lasts until the app quits; the page takes the width back, and battles never stack while it is folded. The strip's button opens it again and shows a dot when the room has new messages.
 - **Scrolling:** only the message list scrolls, and only up and down. Room banners and images wider than the column are clipped or scaled down.
 - **Modal dialogs:** launcher dialogs (the first-launch welcome, replay import) are centred on the whole window, under any view, so the chat steps aside while one is open.
 - **Fail-safe:** docking waits for the launcher shell in the client (`sd-launcher-shell`); every rule is scoped to it, so if the shell is withdrawn the client's own layout returns. Until then the column shows "Connecting to chat…".
 - **Security:** console messages from the client and practice pages are parsed against fixed patterns (`chatMessage`): a rectangle of bounded integers clamped to the practice view, a popup flag, or a room ID that is not a battle or page. Page options travel as JSON. No new privileged API reaches the remote pages.
-- **Settings:** `chatDock` (on by default), `chatDockWidth` (280–480; Settings offers 280, 320 and 400), `chatDockRoom` (Lobby), `chatDockFolded` (off).
+- **Settings:** `chatDock` (on by default), `chatDockWidth` (280–480; Settings offers 280, 320 and 400), `chatDockRoom` (Lobby), `chatDockFolded` (on at every launch).
 
 ### Settings
 
@@ -617,7 +617,7 @@ The original public 0.2.0 files use manual updates. The replacement candidate be
 Download counts are available without app telemetry through GitHub:
 
 ```powershell
-gh api repos/influxtion/Pokemon-Showdown-Launcher-App/releases/tags/v0.2.0 --jq ' .assets[] | {name, download_count}'
+gh api repos/influxtion/Pokemon-Showdown-Evolved/releases/tags/v0.2.0 --jq ' .assets[] | {name, download_count}'
 ```
 
 Count the installer asset separately from checksum/source downloads. Downloads

@@ -19,8 +19,8 @@ Pokemon Showdown Evolved (always local)                  Practice API (cloud)
 Requirements: Node 24, `tar`, internet access during setup and a C linker (`sudo apt install build-essential` on Debian/Ubuntu; Xcode command line tools on macOS). Python and Rust are not needed beforehand: setup downloads a pinned standalone Python and, if `cargo` is missing, a pinned private Rust toolchain that it removes after the build.
 
 ```sh
-git clone https://github.com/influxtion/Pokemon-Showdown-Launcher-App.git
-cd Pokemon-Showdown-Launcher-App/api
+git clone https://github.com/influxtion/Pokemon-Showdown-Evolved.git
+cd Pokemon-Showdown-Evolved/api
 npm ci --omit=dev
 npm run setup     # downloads and builds Foul Play into api/runtime (a few minutes)
 npm start         # http://127.0.0.1:8787
@@ -139,8 +139,8 @@ Any way of installing Node 24 works (nvm, for example), as long as `command -v n
 
 ```sh
 cd ~
-git clone https://github.com/influxtion/Pokemon-Showdown-Launcher-App.git
-cd Pokemon-Showdown-Launcher-App/api
+git clone https://github.com/influxtion/Pokemon-Showdown-Evolved.git
+cd Pokemon-Showdown-Evolved/api
 npm ci --omit=dev
 npm run setup      # a few minutes; ends with the worker's self-check
 npm run status
@@ -152,7 +152,7 @@ This unit runs the API as your own user from the clone in your home folder, star
 
 ```sh
 NODE="$(command -v node)"
-API_DIR="$HOME/Pokemon-Showdown-Launcher-App/api"
+API_DIR="$HOME/Pokemon-Showdown-Evolved/api"
 echo "node: $NODE   api: $API_DIR"   # both must be non-empty
 
 sudo tee /etc/systemd/system/practice-api.service >/dev/null <<EOF
@@ -225,7 +225,7 @@ Set `CLOUD_API_URL` in `app/practice-engines.js`. Release builds use it as the *
 
 | Task | Command |
 | --- | --- |
-| Update after new commits or pins | `cd ~/Pokemon-Showdown-Launcher-App && git pull && cd api && npm ci --omit=dev && npm run setup && sudo systemctl restart practice-api` |
+| Update after new commits or pins | `cd ~/Pokemon-Showdown-Evolved && git pull && cd api && npm ci --omit=dev && npm run setup && sudo systemctl restart practice-api` |
 | Refresh the OU usage stats and sets | On a checkout: `cd api && npm run refresh-ou`, commit `lock.json`; then update the server as above |
 | Follow the logs | `journalctl -u practice-api -f` (Caddy: `journalctl -u caddy -f`) |
 | Status | `systemctl status practice-api caddy --no-pager` and `npm run status` |
