@@ -1278,6 +1278,20 @@ html:not(.chat-docked) .chat-dock { display: none; }
 @media (max-width: 1240px) {
   .hub--classic .hub-grid { grid-template-columns: 340px minmax(0, 1fr); }
 }
+/* Short windows (the default 1366x768 among them): Classic fits without scrolling. The two
+   quiet actions share a row and the gaps tighten. html:root body outranks the spacing presets
+   in home-appearance.css, which load later. */
+@media (max-height: 820px) {
+  html:root body .hub { padding-top: 20px; padding-bottom: 20px; gap: 16px; }
+  html:root body .hub--classic .hub-grid { row-gap: 10px; }
+  html:root body .hub--classic .hero--menu { padding-top: 16px; padding-bottom: 16px; }
+  html:root body .hub--classic .hero--menu .hero-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  html:root body .hub--classic .hero--menu .hero-actions > :is(.btn-battle, #cancel-search, .hero-challenge) { grid-column: 1 / -1; }
+  html:root body .hub--classic .hero--menu .hero-challenge { order: 1; }
+}
 
 .hub-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .hub--modern .hub-tiles { display: none; }

@@ -10,7 +10,8 @@ html.sd-launcher-shell.sd-menu-community {
     gap: 14px !important;
     box-sizing: border-box !important;
     min-height: 100% !important;
-    padding: clamp(40px, 9vh, 104px) 32px 96px !important;
+    /* The bottom keeps clear of the absolutely placed footer (credit and links, about 40px). */
+    padding: clamp(32px, 7vh, 104px) 32px 56px !important;
     background: radial-gradient(ellipse 900px 420px at 50% -80px,
       color-mix(in srgb, var(--sd-accent) 20%, transparent), transparent) !important;
     font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif !important;

@@ -13,9 +13,14 @@
   margin-bottom: var(--sd-chat-stack) !important;
 }
 
-/* Only the chat: on launcher pages the view is the chat column. */
+/* Only the chat: on launcher pages the view is the chat column. Nothing in it scrolls but the
+   messages themselves. */
 html.sd-launcher-shell.sd-chat-only .ps-room:not(.sd-chat-docked) {
   display: none !important;
+}
+html.sd-launcher-shell.sd-chat-only,
+html.sd-launcher-shell.sd-chat-only body {
+  overflow: hidden !important;
 }
 
 /* The docked room sits under its header, whatever Showdown's single-room mode says. */
@@ -39,6 +44,27 @@ html.sd-launcher-shell.sd-chat-stack .ps-room.sd-chat-docked {
   border-top: 0 !important;
   border-radius: 0 0 var(--sd-radius, 10px) var(--sd-radius, 10px) !important;
   overflow: hidden !important;
+}
+/* The column only scrolls up and down. Room banners and images wider than it are clipped or
+   scaled down rather than scrolled sideways. */
+html.sd-launcher-shell .ps-room.sd-chat-docked {
+  overflow: hidden !important;
+}
+html.sd-launcher-shell .ps-room.sd-chat-docked .chat-log {
+  overflow-x: hidden !important;
+  overscroll-behavior: contain !important;
+}
+html.sd-launcher-shell .ps-room.sd-chat-docked .chat-log :is(.infobox, .broadcast-blue, .broadcast-green, .broadcast-red, .notice) {
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  overflow-x: hidden !important;
+}
+html.sd-launcher-shell .ps-room.sd-chat-docked .chat-log img {
+  max-width: 100% !important;
+  height: auto !important;
+}
+html.sd-launcher-shell .ps-room.sd-chat-docked .chat-log .chat {
+  overflow-wrap: anywhere !important;
 }
 /* The column is narrow, so Showdown collapses the user list to a count that opens it. Here the
    count is a bar across the top, with the chat below it, rather than floating over the chat. */
