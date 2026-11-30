@@ -45,8 +45,30 @@ function removeInside(base, target) {
   fs.rmSync(target, { recursive: true, force: true });
 }
 
+// The manifest was recorded on Windows, and two of that platform's defaults change the bytes:
+// - Git checks text out with CRLF (core.autocrlf=true). The SVGs are copied as-is and main.js
+//   embeds SCSS sources in its CSS source maps.
+// - pnpm caps node_modules/.pnpm folder names at 60 characters (120 elsewhere). Webpack derives
+//   module IDs from those paths.
+// Pin both everywhere so Linux and macOS reproduce the same hashes.
+const CHECKOUT_CONFIG = [['core.autocrlf', 'true']];
+// A cached node_modules laid out with another length is rebuilt instead of prompting for a TTY.
+const PNPM_CONFIG = ['--config.virtual-store-dir-max-length=60', '--config.confirm-modules-purge=false'];
+
+function normalizeCheckout() {
+  for (const [key, value] of CHECKOUT_CONFIG) run('git', ['config', key, value], SOURCE);
+  // A checkout made under other settings keeps its old line endings after the config changes,
+  // because Git's stat cache reports the files as clean. Rebuild the index to rewrite them.
+  const eol = run('git', ['ls-files', '--eol'], SOURCE, true);
+  if (/^i\/lf\s+w\/(lf|mixed)/m.test(eol)) {
+    fs.rmSync(path.join(SOURCE, '.git', 'index'));
+    run('git', ['reset', '--hard', '--quiet'], SOURCE);
+  }
+}
+
 function patchSource() {
-  run('git', ['restore', '--', 'src/main.ts', '.env', 'package.json', 'pnpm-lock.yaml', 'src/utils/debug/logger.test.ts'], SOURCE);
+  normalizeCheckout();
+  run('git', ['restore', '--','src/main.ts', '.env', 'package.json', 'pnpm-lock.yaml', 'src/utils/debug/logger.test.ts'], SOURCE);
   const patch = path.join(VENDOR, 'patches', 'desktop-ready.patch');
   run('git', ['apply', '--check', patch], SOURCE);
   run('git', ['apply', patch], SOURCE);
@@ -97,12 +119,13 @@ function archiveSource() {
 function main() {
   fs.mkdirSync(path.dirname(SOURCE), { recursive: true });
   if (!fs.existsSync(path.join(SOURCE, '.git'))) {
-    run('git', ['clone', '--depth', '1', '--branch', `v${VERSION}`, UPSTREAM, SOURCE]);
+    run('git', [...CHECKOUT_CONFIG.flatMap(([key, value]) => ['-c', `${key}=${value}`]),
+      'clone', '--depth', '1', '--branch', `v${VERSION}`, UPSTREAM, SOURCE]);
   }
   const actual = run('git', ['rev-parse', 'HEAD'], SOURCE, true);
   if (actual !== COMMIT) throw new Error(`Unexpected Showdex commit: ${actual}`);
   patchSource();
-  run('corepack', ['pnpm', 'install', '--frozen-lockfile', '--ignore-scripts'], SOURCE);
+  run('corepack', ['pnpm', 'install', '--frozen-lockfile', '--ignore-scripts', ...PNPM_CONFIG], SOURCE);
   run('corepack', ['pnpm', 'exec', 'cross-env', 'NODE_ENV=production', 'BUILD_TARGET=standalone',
     'PROD_ANALYZE_BUNDLES=false', `BUILD_DATE=${BUILD_DATE}`, 'node', '--conditions=production', './scripts/build.js'], SOURCE);
 
