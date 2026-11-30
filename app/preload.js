@@ -11,6 +11,8 @@ contextBridge.exposeInMainWorld('desktop', {
   onUpdateChange: handler => { ipcRenderer.on('updates:changed', (_event, state) => handler(state)); },
   showClient: (bounds) => ipcRenderer.send('client:show', bounds),
   hideClient: () => ipcRenderer.send('client:hide'),
+  // This page's chat column and the area beside it (renderer/chat-dock.js).
+  dockChat: (value) => ipcRenderer.send('chat:dock', value),
   reloadClient: () => ipcRenderer.invoke('client:reload'),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   getDailyChallenge: () => ipcRenderer.invoke('daily:status'),

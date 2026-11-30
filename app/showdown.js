@@ -160,6 +160,8 @@ function readSession() {
       },
       popups: app.popups ? app.popups.length : 0,
       shell: capable,
+      // The room the chat dock shows (app/chat-dock.js); it has no tab of its own.
+      docked: window.__sdChatDock && typeof window.__sdChatDock.room === 'function' ? window.__sdChatDock.room() : '',
     };
     // The rail replaces the client's tabs, so show one room at a time. Runtime flag only; the saved
     // layout preference is untouched.
@@ -1664,6 +1666,7 @@ function sanitizeSession(raw) {
     pmOpen,
     messages,
     shell: Boolean(raw.shell),
+    docked: typeof raw.docked === 'string' && ROOM_ID.test(raw.docked) ? raw.docked : '',
     connected: Boolean(raw.connected),
     current: typeof raw.current === 'string' && ROOM_ID.test(raw.current) ? raw.current : '',
     search: {

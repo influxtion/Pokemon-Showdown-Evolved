@@ -41,7 +41,8 @@ class PracticeView {
   // `battleCss()` returns the battle-room stylesheet while the launcher battle style is on, else ''.
   // `script()` returns JavaScript to run in each new document (the battle resize handle), and
   // `onConsole(text)` receives the page's console messages (how that handle reports a new size).
-  constructor({ window, root, css, battleCss = () => '', script = () => '', onConsole = () => {}, showdex = () => null, background, onFailure = () => {}, onContents = () => {}, View = WebContentsView }) {
+  // `onPlace()` runs whenever the view is shown, hidden, moved or closed (the chat dock follows it).
+  constructor({ window, root, css, battleCss = () => '', script = () => '', onConsole = () => {}, onPlace = () => {}, showdex = () => null, background, onFailure = () => {}, onContents = () => {}, View = WebContentsView }) {
     this.window = window;
     this.root = root;
     this.css = css;
@@ -49,6 +50,7 @@ class PracticeView {
     this.battleCss = battleCss;
     this.script = script;
     this.onConsole = onConsole;
+    this.onPlace = onPlace;
     this.showdex = showdex;
     this.generation = 0;
     this.battleCssKey = null;
@@ -157,6 +159,9 @@ class PracticeView {
 
   hide() { this.visible = false; this.place(); }
 
+  // Whether the battle is on screen.
+  shown() { return Boolean(this.view && this.visible && !this.error && this.bounds); }
+
   status() { return { state: this.state, error: this.error }; }
 
   // Runs JavaScript in the open battle document, if there is one.
@@ -187,6 +192,7 @@ class PracticeView {
     if (this.bounds && this.bounds.width > 0 && this.bounds.height > 0) this.view.setBounds(this.bounds);
     this.view.setVisible(this.visible && !this.error);
     this.view.webContents.setAudioMuted(!this.visible || Boolean(this.error));
+    this.onPlace();
   }
 
   close() {
@@ -201,6 +207,7 @@ class PracticeView {
     this.view = null;
     if (!this.window.isDestroyed()) this.window.contentView.removeChildView(view);
     if (!view.webContents.isDestroyed()) { view.webContents.setAudioMuted(true); view.webContents.close(); }
+    this.onPlace();
   }
 }
 
