@@ -1930,27 +1930,125 @@ html.sd-launcher-shell #room-teambuilder {
   .sd-te-form input.numform { height: 28px !important; width: 54px !important; box-sizing: border-box !important; font-size: 12px !important; }
   .sd-te-form .statform { margin: 0 !important; padding: 0 !important; display: flex !important; flex-wrap: wrap !important; align-items: flex-start !important; gap: 0 !important; }
   .sd-te-form .statform > p { flex: 1 1 auto !important; margin: 4px 0 0 !important; line-height: 28px !important; }
-  .sd-te-stat-table { display: flex !important; flex: 0 0 100% !important; min-width: 0 !important; }
-  .sd-te-form .statform .col { float: none !important; margin: 0 !important; padding: 0 !important; }
-  .sd-te-form .statform .col > div { height: 26px !important; line-height: 26px !important; }
-  .sd-te-form .statform .col input.numform { height: 24px !important; padding: 0 5px !important; }
-  .sd-te-form .statform .col b, .sd-te-form .statform .col em, .sd-te-form .statform .col label { padding: 0 !important; line-height: inherit !important; }
-  .sd-te-form .statform .labelcol { width: 64px !important; font-size: 12px !important; }
-  .sd-te-form .statform .basestatscol { width: 34px !important; }
-  .sd-te-form .statform .evcol, .sd-te-form .statform .ivcol { width: 56px !important; }
-  .sd-te-form .statform .col.statscol { width: 42px !important; margin-left: auto !important; }
-  .sd-te-form .statform .graphcol { display: none !important; }
-  .sd-te-form .statform .evslidercol { flex: 1 !important; min-width: 30px !important; padding: 0 5px !important; }
-  .sd-te-form .evslider { appearance: none !important; width: 100% !important; height: 24px !important; padding: 0 !important; border: 0 !important; background: transparent !important; vertical-align: middle !important; }
-  .sd-te-form .evslider::-webkit-slider-runnable-track { height: 4px !important; border-radius: 2px !important; background: var(--sd-border-strong) !important; }
-  .sd-te-form .evslider::-webkit-slider-thumb { appearance: none !important; width: 14px !important; height: 14px !important; margin-top: -5px !important; border-radius: 50% !important; background: var(--sd-accent) !important; cursor: ew-resize !important; }
-  .sd-te-form .statform .ivcol > div:has(select) { position: relative !important; width: 100% !important; height: auto !important; margin: 8px 0 0 !important; }
-  .sd-te-form .statform select[name="ivspread"] { width: 190px !important; }
-  .sd-te-form .statform .totalev::before { content: "Remaining: "; font-size: 11px !important; color: var(--sd-text-2) !important; }
-  .sd-te-form .statform .col .totalev { position: absolute !important; top: 3px !important; right: 0 !important; width: auto !important; display: flex !important; align-items: center !important; justify-content: center !important; gap: 4px !important; }
-  .sd-te-form .statform .totalev em, .sd-te-form .statform .totalev b { display: inline !important; padding: 0 !important; }
-  .sd-te-form .statform .col em { font-size: 11px !important; color: var(--sd-text-2) !important; }
-  .sd-te-form .statform .col b { color: var(--sd-text) !important; }
+  /* Stats & training card (buildStatEditor in app/showdown.js). Showdown's native columns stay
+     hidden in .sd-te-stat-native; their inputs are moved into the rows or written through. */
+  .sd-te-form[data-form="stats"] > .resultheader { display: none !important; }
+  .sd-te-stat-native { display: none !important; }
+  .sd-te-stats {
+    --sd-te-plus: #b7791f; --sd-te-minus: #2f6fdb; --sd-te-ok: #2f9e6b; --sd-te-bad: #d14343;
+    --sd-te-fill-color: var(--sd-text-2);
+    --sd-te-cols: minmax(64px, 92px) minmax(48px, 1fr) 96px 44px 56px 52px;
+    flex: 0 0 100% !important; min-width: 0 !important; box-sizing: border-box !important;
+    margin: 6px 0 0 !important; padding: 12px 12px 10px !important;
+    border: 1px solid var(--sd-border) !important; border-radius: 12px !important; background: var(--sd-subtle) !important;
+    color: var(--sd-text) !important;
+  }
+  @media (prefers-color-scheme: dark) {
+    .sd-te-stats { --sd-te-plus: #f5b942; --sd-te-minus: #7db2ff; --sd-te-ok: #4cc38a; --sd-te-bad: #ff7a7a; --sd-te-fill-color: #e6ebf5; }
+  }
+  .sd-te-stats[data-natures="false"] { --sd-te-cols: minmax(64px, 92px) minmax(48px, 1fr) 96px 44px 52px; }
+  .sd-te-stats[data-ivs="false"] { --sd-te-cols: minmax(64px, 92px) minmax(48px, 1fr) 96px 56px 52px; }
+  .sd-te-stats[data-ivs="false"][data-natures="false"] { --sd-te-cols: minmax(64px, 92px) minmax(48px, 1fr) 96px 52px; }
+  .sd-te-stats-head { display: flex !important; align-items: flex-start !important; justify-content: space-between !important; gap: 16px !important; margin: 0 0 6px !important; }
+  .sd-te-stats-title { margin: 0 !important; padding: 0 !important; font-size: 15px !important; font-weight: 700 !important; color: var(--sd-text) !important; }
+  .sd-te-stats-sub { margin: 2px 0 0 !important; font-size: 11px !important; color: var(--sd-text-2) !important; }
+  .sd-te-budget { flex: 0 1 200px !important; min-width: 140px !important; font-size: 11px !important; }
+  .sd-te-budget-top { display: flex !important; justify-content: space-between !important; gap: 8px !important; color: var(--sd-text-2) !important; }
+  .sd-te-budget-value { font-weight: 700 !important; color: var(--sd-text) !important; font-variant-numeric: tabular-nums !important; }
+  .sd-te-budget-bar { height: 6px !important; margin: 5px 0 4px !important; border-radius: 3px !important; overflow: hidden !important; background: var(--sd-border-strong) !important; }
+  .sd-te-budget-bar > span { display: block !important; height: 100% !important; border-radius: inherit !important; background: var(--sd-accent) !important; transition: width .12s ease-out !important; }
+  .sd-te-budget-note { margin: 0 !important; color: var(--sd-text-2) !important; }
+  .sd-te-budget[data-state="full"] .sd-te-budget-value, .sd-te-budget[data-state="full"] .sd-te-budget-note { color: var(--sd-te-ok) !important; }
+  .sd-te-budget[data-state="full"] .sd-te-budget-bar > span { background: var(--sd-te-ok) !important; }
+  .sd-te-budget[data-state="over"] .sd-te-budget-value, .sd-te-budget[data-state="over"] .sd-te-budget-note { color: var(--sd-te-bad) !important; }
+  .sd-te-budget[data-state="over"] .sd-te-budget-bar > span { background: var(--sd-te-bad) !important; }
+  .sd-te-form .sd-te-stat-table { display: block !important; min-width: 0 !important; }
+  .sd-te-stat-cols, .sd-te-stat { display: grid !important; grid-template-columns: var(--sd-te-cols) !important; align-items: center !important; column-gap: 10px !important; padding: 0 8px !important; }
+  .sd-te-stat-cols { margin: 0 0 4px !important; font-size: 10px !important; font-weight: 600 !important; letter-spacing: .06em !important; text-transform: uppercase !important; color: var(--sd-text-2) !important; }
+  .sd-te-col-ev, .sd-te-col-iv, .sd-te-col-nature { text-align: center !important; }
+  .sd-te-stat-cols > span { min-width: 0 !important; overflow: hidden !important; white-space: nowrap !important; text-overflow: ellipsis !important; }
+  .sd-te-col-total { text-align: right !important; }
+  .sd-te-stat { min-height: 34px !important; margin: 1px 0 !important; border-radius: 8px !important; }
+  .sd-te-stat[data-nature="plus"] { --sd-te-fill-color: var(--sd-te-plus); background: color-mix(in srgb, var(--sd-te-plus) 12%, transparent) !important; }
+  .sd-te-stat[data-nature="minus"] { background: color-mix(in srgb, var(--sd-te-minus) 12%, transparent) !important; }
+  .sd-te-stat-name { min-width: 0 !important; line-height: 1.25 !important; }
+  .sd-te-stat-name strong { display: block !important; font-size: 12px !important; font-weight: 700 !important; color: var(--sd-text) !important; white-space: nowrap !important; }
+  .sd-te-stat-name span { display: block !important; font-size: 10px !important; color: var(--sd-text-2) !important; }
+  .sd-te-stat-slider { min-width: 0 !important; display: flex !important; align-items: center !important; }
+  .sd-te-form .sd-te-stat .evslider {
+    appearance: none !important; width: 100% !important; height: 20px !important; margin: 0 !important; padding: 0 !important;
+    border: 0 !important; background: transparent !important; cursor: pointer !important;
+  }
+  .sd-te-form .sd-te-stat .evslider::-webkit-slider-runnable-track {
+    height: 4px !important; border-radius: 2px !important;
+    background: linear-gradient(to right, var(--sd-te-fill-color) var(--sd-fill, 0%), var(--sd-border-strong) var(--sd-fill, 0%)) !important;
+  }
+  .sd-te-form .sd-te-stat .evslider::-webkit-slider-thumb {
+    appearance: none !important; width: 14px !important; height: 14px !important; margin-top: -5px !important; border-radius: 50% !important;
+    background: #ffffff !important; box-shadow: 0 0 0 1px var(--sd-border-strong), 0 1px 3px rgba(0, 0, 0, .35) !important; cursor: ew-resize !important;
+  }
+  .sd-te-form .sd-te-stat .evslider:focus-visible { outline: 2px solid var(--sd-accent) !important; outline-offset: 2px !important; border-radius: 4px !important; }
+  .sd-te-stepper {
+    display: flex !important; align-items: center !important; height: 28px !important; box-sizing: border-box !important;
+    border: 1px solid var(--sd-border-strong) !important; border-radius: 8px !important; background: var(--sd-input) !important; overflow: hidden !important;
+  }
+  .sd-te-stepper:focus-within { border-color: var(--sd-accent) !important; }
+  .sd-te-step {
+    flex: 0 0 26px !important; height: 100% !important; padding: 0 !important; border: 0 !important; background: transparent !important;
+    color: var(--sd-text-2) !important; font-size: 14px !important; font-weight: 600 !important; line-height: 1 !important; cursor: pointer !important;
+  }
+  .sd-te-step, .sd-te-nature-dir, .sd-te-chip { appearance: none !important; background-image: none !important; box-shadow: none !important; text-shadow: none !important; margin: 0 !important; }
+  .sd-te-step:hover:not(:disabled) { background: var(--sd-hover) !important; color: var(--sd-text) !important; }
+  .sd-te-step:disabled { opacity: .35 !important; cursor: default !important; }
+  .sd-te-form .sd-te-ev {
+    flex: 1 1 auto !important; width: 100% !important; min-width: 0 !important; height: 100% !important; padding: 0 !important; border: 0 !important; outline: 0 !important;
+    background: transparent !important; color: var(--sd-text) !important; text-align: center !important;
+    font-size: 12px !important; font-weight: 700 !important; line-height: 1 !important; font-variant-numeric: tabular-nums !important;
+  }
+  .sd-te-form .sd-te-stat-iv input.numform {
+    width: 44px !important; height: 28px !important; padding: 0 !important; border: 1px solid var(--sd-border-strong) !important; border-radius: 8px !important;
+    background: var(--sd-input) !important; color: var(--sd-text) !important; text-align: center !important; font-weight: 700 !important;
+    font-variant-numeric: tabular-nums !important; appearance: textfield !important; box-shadow: none !important;
+  }
+  .sd-te-form .sd-te-stat-iv input.numform::-webkit-inner-spin-button { appearance: none !important; margin: 0 !important; }
+  .sd-te-form .sd-te-stat-iv input.numform:focus { border-color: var(--sd-accent) !important; outline: 0 !important; }
+  .sd-te-stat-nature { display: flex !important; justify-content: center !important; gap: 4px !important; }
+  .sd-te-nature-dir {
+    width: 24px !important; height: 24px !important; padding: 0 !important; border: 1px solid var(--sd-border) !important; border-radius: 6px !important;
+    background: var(--sd-hover) !important; color: var(--sd-text-2) !important; font-size: 10px !important; line-height: 1 !important; cursor: pointer !important;
+  }
+  .sd-te-nature-dir:hover { color: var(--sd-text) !important; border-color: var(--sd-border-strong) !important; }
+  .sd-te-nature-dir:focus-visible { outline: 2px solid var(--sd-accent) !important; outline-offset: 1px !important; }
+  .sd-te-nature-dir[data-dir="plus"][data-state="active"] { background: var(--sd-te-plus) !important; border-color: var(--sd-te-plus) !important; color: #1a1a1a !important; }
+  .sd-te-nature-dir[data-dir="minus"][data-state="active"] { background: var(--sd-te-minus) !important; border-color: var(--sd-te-minus) !important; color: #10192e !important; }
+  .sd-te-nature-dir[data-dir="plus"][data-state="pending"] { border-color: var(--sd-te-plus) !important; color: var(--sd-te-plus) !important; }
+  .sd-te-nature-dir[data-dir="minus"][data-state="pending"] { border-color: var(--sd-te-minus) !important; color: var(--sd-te-minus) !important; }
+  .sd-te-stat-total { text-align: right !important; line-height: 1.1 !important; }
+  .sd-te-stat-total strong { display: block !important; font-size: 15px !important; font-weight: 700 !important; color: var(--sd-text) !important; font-variant-numeric: tabular-nums !important; }
+  .sd-te-stat-total small { display: block !important; font-size: 10px !important; }
+  .sd-te-stat-total small:empty { display: none !important; }
+  .sd-te-stat[data-nature="plus"] .sd-te-stat-total { color: var(--sd-te-plus) !important; }
+  .sd-te-stat[data-nature="minus"] .sd-te-stat-total { color: var(--sd-te-minus) !important; }
+  .sd-te-stat[data-nature] .sd-te-stat-total strong { color: inherit !important; }
+  .sd-te-stat[data-nature=""] .sd-te-stat-total strong { color: var(--sd-text) !important; }
+  .sd-te-stats-foot { display: flex !important; flex-wrap: wrap !important; align-items: center !important; gap: 8px 20px !important; margin: 8px 0 0 !important; padding: 10px 8px 0 !important; border-top: 1px solid var(--sd-border) !important; }
+  .sd-te-stats-nature { display: flex !important; align-items: center !important; gap: 10px !important; font-size: 12px !important; color: var(--sd-text-2) !important; }
+  .sd-te-form .sd-te-stats-nature select { width: auto !important; min-width: 160px !important; height: 30px !important; padding: 0 8px !important; border-radius: 8px !important; font-size: 12px !important; }
+  .sd-te-quick { display: flex !important; flex-wrap: wrap !important; align-items: center !important; gap: 6px !important; }
+  .sd-te-quick-label { margin-right: 4px !important; font-size: 11px !important; color: var(--sd-text-2) !important; }
+  .sd-te-chip {
+    height: 26px !important; padding: 0 11px !important; border: 1px solid var(--sd-border) !important; border-radius: 999px !important;
+    background: var(--sd-hover) !important; color: var(--sd-text) !important; font-size: 12px !important; font-weight: 600 !important; line-height: 1 !important; cursor: pointer !important;
+  }
+  .sd-te-chip:hover { border-color: var(--sd-border-strong) !important; background: var(--sd-panel) !important; }
+  .sd-te-chip:focus-visible { outline: 2px solid var(--sd-accent) !important; outline-offset: 2px !important; }
+  .sd-te-chip-reset { border-color: transparent !important; background: transparent !important; color: var(--sd-text-2) !important; }
+  /* Beat .teamwrapper button's 4px radius. */
+  .sd-te-stats .sd-te-stats-nature select { border: 1px solid var(--sd-border-strong) !important; background: var(--sd-input) !important; color: var(--sd-text) !important; box-shadow: none !important; }
+  .sd-te-stats .sd-te-step { border-radius: 0 !important; }
+  .sd-te-stats .sd-te-nature-dir { border-radius: 6px !important; }
+  .sd-te-stats .sd-te-chip { border-radius: 999px !important; }
+  .sd-te-stats-hint { flex: 0 0 100% !important; margin: 8px 2px 0 !important; font-size: 11px !important; line-height: 1.45 !important; color: var(--sd-text-2) !important; }
   .sd-te-form .suggested button { white-space: normal !important; height: auto !important; }
   .sd-te-extra { grid-column: 1 / -1 !important; flex: 0 0 100% !important; min-width: 0 !important; }
   .sd-te-extra > summary { width: fit-content !important; padding: 4px 0 !important; color: var(--sd-text-2) !important; font-size: 12px !important; cursor: pointer !important; }
@@ -1979,6 +2077,13 @@ html.sd-launcher-shell #room-teambuilder {
     .sd-te-roster .sd-te-tab-text strong { font-size: 12px !important; }
     .sd-te-roster .sd-te-empty-slot .sd-te-tab-text strong { font-size: 11px !important; }
     .sd-te-roster .sd-te-tab-icon { width: 32px !important; }
-    .sd-te-form .statform .evslidercol { display: none !important; }
+    .sd-te-stat-slider, .sd-te-col-slider { display: none !important; }
+    .sd-te-stats { padding: 10px 8px 8px !important; }
+    .sd-te-stat { min-height: 30px !important; }
+    .sd-te-stats-foot { margin-top: 6px !important; padding-top: 8px !important; gap: 6px 16px !important; }
+    .sd-te-budget-note, .sd-te-stats-hint { display: none !important; }
+    .sd-te-stats { --sd-te-cols: minmax(56px, 1fr) 92px 44px 56px 48px; }
+    .sd-te-stats[data-natures="false"] { --sd-te-cols: minmax(56px, 1fr) 92px 44px 48px; }
+    .sd-te-stats[data-ivs="false"] { --sd-te-cols: minmax(56px, 1fr) 92px 56px 48px; }
   }
 }

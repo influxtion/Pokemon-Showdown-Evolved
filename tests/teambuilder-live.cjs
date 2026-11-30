@@ -164,8 +164,42 @@ app.whenReady().then(async () => {
   assert.equal(await js('tb.curSet.evs.hp'), 4, 'compact slider still edits EVs');
   await change('.sd-te-form [name=evslider-hp]', '0', 'input');
   await change('.sd-te-form [name=evslider-hp]', '0', 'change');
+  // Stats & training controls write through Showdown's own inputs.
+  const statRow = stat => `.sd-te-stat[data-stat=${stat}]`;
+  const clickIn = selector => js(`document.querySelector(${JSON.stringify(selector)}).click(); 0`);
+  const typeEV = (stat, value) => js(`(() => {const f=document.querySelector('${statRow(stat)} .sd-te-ev');f.focus();f.value=${JSON.stringify(value)};f.dispatchEvent(new Event('input',{bubbles:true}));f.dispatchEvent(new Event('change',{bubbles:true}));f.blur();})()`);
+  await clickIn('.sd-te-chip[title^="252 HP / 252 Def"]');
+  assert.deepEqual(await js('({nature:tb.curSet.nature,hp:tb.curSet.evs.hp,def:tb.curSet.evs.def,spd:tb.curSet.evs.spd,atk:tb.curSet.evs.atk})'),
+    { nature: 'Impish', hp: 252, def: 252, spd: 4, atk: 0 }, 'quick spread sets EVs and nature');
+  assert.equal(await js('document.querySelector(".sd-te-budget-value").textContent'), '508 / 508');
+  assert.equal(await js('document.querySelector(".sd-te-budget").dataset.state'), 'full');
+  await typeEV('spe', '252');
+  assert.equal(await js('tb.curSet.evs.spe'), 0, 'typed EVs never exceed the budget');
+  await clickIn(`${statRow('def')} .sd-te-step[data-step="-1"]`);
+  await clickIn(`${statRow('spe')} .sd-te-step[data-step="1"]`);
+  assert.deepEqual(await js('[tb.curSet.evs.def, tb.curSet.evs.spe]'), [248, 4], 'steppers move by 4 within the budget');
+  await typeEV('def', '245');
+  assert.equal(await js('tb.curSet.evs.def'), 244, 'typed EVs snap to multiples of 4');
+  await clickIn(`${statRow('spe')} .sd-te-nature-dir[data-dir=plus]`);
+  assert.equal(await js('tb.curSet.nature'), 'Jolly', '▲ keeps the lowered stat');
+  await clickIn(`${statRow('spa')} .sd-te-nature-dir[data-dir=minus]`);
+  assert.equal(await js('tb.curSet.nature'), 'Serious', 'a lone ▲ leaves the nature neutral');
+  assert.equal(await js(`document.querySelector('${statRow('spe')} .sd-te-nature-dir[data-dir=plus]').dataset.state`), 'pending');
+  await clickIn(`${statRow('atk')} .sd-te-nature-dir[data-dir=minus]`);
+  assert.equal(await js('tb.curSet.nature'), 'Timid', '▲ then ▼ completes the nature');
+  assert.equal(await js(`document.querySelector('${statRow('spe')}').dataset.nature`), 'plus');
+  assert.equal(await js(`document.querySelector('${statRow('spe')} .sd-te-stat-total small').textContent`), '+10%');
+  await clickIn('.sd-te-chip-reset');
+  assert.deepEqual(await js('[tb.curSet.nature, Object.values(tb.curSet.evs).every(v => !v)]'), ['Serious', true], 'reset clears EVs and nature');
+  // Restore the spread checked earlier.
+  await typeEV('atk', '252');
+  await typeEV('spe', '252');
+  await change('.sd-te-form [name=nature]', 'Jolly');
+  assert.deepEqual(await js('[tb.curSet.nature, tb.curSet.evs.atk, tb.curSet.evs.spe, tb.curSet.evs.hp]'), ['Jolly', 252, 252, 0]);
   await js(`document.querySelector('${statsExtra} > summary').click(); document.querySelector('.teamchartbox.individual').scrollTop=0; 0`);
   await focusField('move1');
+  // Measured after the Stats & training redesign: 68px at 1600x900, 232px at 1366x768, 282px at 1024x640.
+  const STAT_SCROLL = { wide: 120, default: 300, compact: 340 };
   for (const theme of ['light', 'dark']) {
     await page(`window.desktop.setTheme(${JSON.stringify(theme)})`);
     for (const [width, height] of [[1600,900], [1366,768], [1024,640]]) {
@@ -185,10 +219,13 @@ app.whenReady().then(async () => {
       assert.ok(layout.results.scroll <= layout.results.client + 1, 'results fit');
       assert.ok(layout.editor.scroll <= layout.editor.client + 1, 'editor fits');
       assert.ok(layout.nature.y >= layout.stats.bottom - 1, 'nature sits below the full-width stat table');
-      if (width >= 1366) {
-        assert.ok(layout.nature.bottom <= layout.editor.bottom + 1, 'all main controls visible without scrolling');
-        assert.ok(layout.editor.scrollHeight <= layout.editor.clientHeight + 1, 'default editor fits without vertical scrolling');
-      } else assert.ok(layout.editor.scrollHeight - layout.editor.clientHeight < 160, 'compact editor needs only a short scroll at minimum size');
+      // The Stats & training card is taller than the old compact table: it starts in view and
+      // the rest is a short scroll away.
+      // Limits follow the measured viewport: the window can still be settling from the last resize.
+      const overflow = layout.editor.scrollHeight - layout.editor.clientHeight;
+      const size = layout.viewport >= 1500 ? 'wide' : layout.viewport >= 1250 ? 'default' : 'compact';
+      assert.ok(layout.stats.y < layout.editor.bottom - (size === 'compact' ? 40 : 80), 'stat table starts in view');
+      assert.ok(overflow < STAT_SCROLL[size], `editor needs only a short scroll (${overflow}px at ${layout.viewport}px)`);
       fs.writeFileSync(path.join(output, `workspace-${width}-${theme}.png`), (await client.capturePage()).toPNG());
       await js('document.querySelector(".teamchartbox.individual").scrollTop=9999; 0');
       await pause(100);

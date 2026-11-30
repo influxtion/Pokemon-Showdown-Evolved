@@ -1205,9 +1205,12 @@ function installTeamEditor() {
             if (!method || typeof room[method] !== 'function') return;
             event.stopPropagation();
             if (eventName === 'click' || eventName === 'submit') event.preventDefault();
+            // A nature picked from the list replaces any half-chosen ▲/▼ pair.
+            if (method === 'natureChange') section.sdPendingNature = {};
             inForm(room, section, type, () => room[method]({ currentTarget: target, target,
               preventDefault: () => event.preventDefault(), stopPropagation: () => event.stopPropagation() }));
             section.dataset.key = formKey(room);
+            if (type === 'stats') syncStatEditor(section, room);
           }, true);
         }
       }
@@ -1243,19 +1246,8 @@ function installTeamEditor() {
         section.dataset.key = formKey(room);
       }
       if (type === 'stats') {
-        const statForm = section.querySelector('.statform');
-        if (statForm && !statForm.querySelector('.sd-te-stat-table')) {
-          const table = el('div', 'sd-te-stat-table');
-          const columns = statForm.querySelectorAll(':scope > .col');
-          if (columns.length) {
-            columns[0].before(table);
-            table.append(...columns);
-          }
-        }
-        const total = section.querySelector('.statscol > div');
-        if (total) setText(total, 'Stat');
-        const remaining = section.querySelector('.totalev');
-        if (remaining) remaining.setAttribute('aria-label', `Remaining EVs: ${remaining.textContent}`);
+        buildStatEditor(section, room);
+        syncStatEditor(section, room);
         const spread = section.querySelector('[name="ivspread"]');
         if (spread && !spread.closest('.sd-te-ivspread')) {
           const previous = spread.parentElement;
@@ -1287,6 +1279,348 @@ function installTeamEditor() {
       }
     }
     box.classList.add('sd-te-inline-ready');
+  }
+
+  // Stats & training: one row per stat (name/base, EV slider, EV stepper, IV, nature ▲/▼, total)
+  // under an EV budget meter, with the nature list and quick spreads below. Showdown's own
+  // EV/IV inputs, sliders and nature select remain the source of truth: the visible controls
+  // either are those elements or write through them, so saving, caps and Hidden Power
+  // updates stay native.
+  const STAT_IDS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
+
+  function statRules(room) {
+    let format = room.curTeam.format || '';
+    if (format.endsWith('draft')) format = format.slice(0, -5);
+    const gen = room.curTeam.gen;
+    const points = format.includes('champions');
+    const evs = !format.includes('letsgo') && !points;
+    return {
+      gen, points, evs,
+      cap: points ? 32 : evs ? 252 : 200,
+      step: evs ? 4 : 1,
+      // Showdown counts 510, but only 508 changes a stat.
+      budget: gen > 2 && (points || evs) ? (points ? 66 : 508) : 0,
+      unit: points ? 'Points' : evs ? 'EVs' : 'AVs',
+      defaultEV: gen > 2 ? 0 : 252,
+      natures: gen > 2,
+    };
+  }
+
+  function statLabel(room, stat) {
+    if (stat === 'spa' && room.curTeam.gen === 1) return 'Special';
+    return { hp: 'HP', atk: 'Attack', def: 'Defense', spa: 'Sp. Atk', spd: 'Sp. Def', spe: 'Speed' }[stat];
+  }
+
+  function statEV(set, rules, stat) {
+    const value = set.evs && set.evs[stat];
+    return value === undefined ? rules.defaultEV : value || 0;
+  }
+
+  function buildStatEditor(section, room) {
+    const form = section.querySelector('.statform');
+    if (!form || form.querySelector('.sd-te-stats')) return;
+    const rules = statRules(room);
+    const stats = STAT_IDS.filter(stat => form.querySelector(`input[name="stat-${stat}"]`));
+    const species = room.curTeam.dex.species.get(room.curSet.species);
+    const hasIVs = Boolean(form.querySelector('input[name^="iv-"]'));
+    const ivLabel = room.curTeam.gen <= 2 ? 'DVs' : 'IVs';
+
+    const card = el('div', 'sd-te-stats');
+    card.dataset.ivs = String(hasIVs);
+    card.dataset.natures = String(rules.natures);
+    const head = el('div', 'sd-te-stats-head');
+    const titles = el('div', 'sd-te-stats-titles');
+    titles.append(el('h4', 'sd-te-stats-title', 'Stats & training'), el('p', 'sd-te-stats-sub'));
+    head.append(titles);
+    if (rules.budget) {
+      const budget = el('div', 'sd-te-budget');
+      const top = el('div', 'sd-te-budget-top');
+      const value = el('span', 'sd-te-budget-value');
+      top.append(el('span', '', `${rules.unit === 'EVs' ? 'EV' : 'Point'} budget`), value);
+      const bar = el('div', 'sd-te-budget-bar');
+      bar.setAttribute('role', 'meter');
+      bar.setAttribute('aria-label', `${rules.unit} assigned`);
+      bar.setAttribute('aria-valuemin', '0');
+      bar.setAttribute('aria-valuemax', String(rules.budget));
+      bar.append(el('span'));
+      budget.append(top, bar, el('p', 'sd-te-budget-note'));
+      head.append(budget);
+    }
+
+    const table = el('div', 'sd-te-stat-table');
+    table.setAttribute('role', 'table');
+    table.setAttribute('aria-label', 'Stats');
+    const columns = el('div', 'sd-te-stat-cols');
+    columns.setAttribute('role', 'row');
+    for (const [name, className] of [['Stat', 'name'], ['Effort values', 'slider'], [rules.unit, 'ev'],
+      [ivLabel, 'iv'], ['Nature', 'nature'], ['Total', 'total']]) {
+      if ((className === 'iv' && !hasIVs) || (className === 'nature' && !rules.natures)) continue;
+      const cell = el('span', `sd-te-col-${className}`, name);
+      cell.setAttribute('role', 'columnheader');
+      columns.append(cell);
+    }
+    table.append(columns);
+
+    for (const stat of stats) {
+      const label = statLabel(room, stat);
+      const row = el('div', 'sd-te-stat');
+      row.dataset.stat = stat;
+      row.setAttribute('role', 'row');
+      const name = el('div', 'sd-te-stat-name');
+      name.setAttribute('role', 'rowheader');
+      name.append(el('strong', '', label), el('span', '', `Base ${species.baseStats[stat]}`));
+
+      const sliderCell = el('div', 'sd-te-stat-slider');
+      const slider = form.querySelector(`input[name="evslider-${stat}"]`);
+      if (slider) {
+        slider.removeAttribute('aria-hidden');
+        slider.tabIndex = 0;
+        slider.setAttribute('aria-label', `${label} ${rules.unit} slider`);
+        sliderCell.append(slider);
+      }
+
+      const stepper = el('div', 'sd-te-stepper');
+      const down = el('button', 'sd-te-step', '−');
+      const up = el('button', 'sd-te-step', '+');
+      const field = el('input', 'sd-te-ev');
+      down.type = up.type = 'button';
+      down.dataset.step = '-1';
+      up.dataset.step = '1';
+      down.setAttribute('aria-label', `Lower ${label} ${rules.unit}`);
+      up.setAttribute('aria-label', `Raise ${label} ${rules.unit}`);
+      field.type = 'text';
+      field.inputMode = 'numeric';
+      field.autocomplete = 'off';
+      field.setAttribute('aria-label', `${label} ${rules.unit}`);
+      stepper.append(down, field, up);
+
+      row.append(name, sliderCell, stepper);
+      if (hasIVs) {
+        const ivCell = el('div', 'sd-te-stat-iv');
+        const iv = form.querySelector(`input[name="iv-${stat}"]`);
+        if (iv) ivCell.append(iv);
+        row.append(ivCell);
+      }
+      if (rules.natures) {
+        const nature = el('div', 'sd-te-stat-nature');
+        if (stat !== 'hp') {
+          for (const [dir, glyph, verb] of [['plus', '▲', 'Boost'], ['minus', '▼', 'Lower']]) {
+            const button = el('button', 'sd-te-nature-dir', glyph);
+            button.type = 'button';
+            button.dataset.dir = dir;
+            button.title = `${verb} ${label} with your nature`;
+            button.setAttribute('aria-label', button.title);
+            nature.append(button);
+          }
+        }
+        row.append(nature);
+      }
+      const total = el('div', 'sd-te-stat-total');
+      total.append(el('strong'), el('small'));
+      row.append(total);
+      table.append(row);
+
+      stepper.addEventListener('click', event => {
+        const button = event.target.closest('.sd-te-step');
+        if (!button) return;
+        const current = statEV(room.curSet, statRules(room), stat);
+        setStatEV(section, room, stat, current + Number(button.dataset.step) * statRules(room).step, true);
+      });
+      field.addEventListener('input', () => {
+        const text = field.value.trim();
+        const sign = /[+]$/.test(text) ? 'plus' : /[-−]$/.test(text) ? 'minus' : '';
+        if (sign && stat !== 'hp' && rules.natures) setNatureStat(section, room, stat, sign, true);
+        const digits = text.replace(/[^0-9]/g, '');
+        if (sign || digits !== text) field.value = digits;
+        if (digits) setStatEV(section, room, stat, Number(digits), false);
+      });
+      field.addEventListener('change', () => {
+        setStatEV(section, room, stat, Number(field.value.replace(/[^0-9]/g, '')) || 0, true);
+      });
+      field.addEventListener('keydown', event => {
+        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+        event.preventDefault();
+        const step = statRules(room).step * (event.key === 'ArrowUp' ? 1 : -1);
+        setStatEV(section, room, stat, statEV(room.curSet, statRules(room), stat) + step, true);
+      });
+      row.querySelector('.sd-te-stat-nature')?.addEventListener('click', event => {
+        const button = event.target.closest('.sd-te-nature-dir');
+        if (button) setNatureStat(section, room, stat, button.dataset.dir, false);
+      });
+    }
+
+    // Showdown's column layout keeps the native EV inputs and totals its handlers update.
+    const native = el('div', 'sd-te-stat-native');
+    native.hidden = true;
+    native.append(...form.querySelectorAll(':scope > .col'));
+
+    const foot = el('div', 'sd-te-stats-foot');
+    const select = form.querySelector('select[name="nature"]');
+    if (select) {
+      const holder = select.parentElement;
+      const nature = el('label', 'sd-te-stats-nature');
+      nature.append(el('span', '', 'Nature'), select);
+      foot.append(nature);
+      // Drop the emptied native "Nature:" paragraph.
+      if (holder && holder.matches('p') && !holder.children.length) holder.remove();
+    }
+    if (rules.evs && rules.budget) {
+      const physical = species.baseStats.atk >= species.baseStats.spa;
+      const spreads = physical ? [
+        ['Fast physical', { atk: 252, spe: 252, hp: 4 }, 'Jolly'],
+        ['Strong physical', { atk: 252, spe: 252, hp: 4 }, 'Adamant'],
+        ['Bulky attacker', { hp: 252, atk: 252, spd: 4 }, 'Adamant'],
+        ['Physical wall', { hp: 252, def: 252, spd: 4 }, 'Impish'],
+      ] : [
+        ['Fast special', { spa: 252, spe: 252, hp: 4 }, 'Timid'],
+        ['Strong special', { spa: 252, spe: 252, hp: 4 }, 'Modest'],
+        ['Bulky attacker', { hp: 252, spa: 252, spd: 4 }, 'Modest'],
+        ['Special wall', { hp: 252, spd: 252, def: 4 }, 'Calm'],
+      ];
+      const quick = el('div', 'sd-te-quick');
+      quick.setAttribute('role', 'group');
+      quick.setAttribute('aria-label', 'Quick spreads');
+      quick.append(el('span', 'sd-te-quick-label', 'Quick spreads'));
+      for (const [name, evs, nature] of spreads) {
+        const chip = el('button', 'sd-te-chip', name);
+        chip.type = 'button';
+        chip.title = `${Object.entries(evs).map(([stat, value]) => `${value} ${statName(stat)}`).join(' / ')}, ${nature}`;
+        chip.addEventListener('click', () => applyStatSpread(section, room, evs, nature));
+        quick.append(chip);
+      }
+      const reset = el('button', 'sd-te-chip sd-te-chip-reset', 'Reset');
+      reset.type = 'button';
+      reset.title = `Clear all ${rules.unit} and use a neutral nature`;
+      reset.addEventListener('click', () => applyStatSpread(section, room, {}, 'Serious'));
+      quick.append(reset);
+      foot.append(quick);
+    }
+    if (foot.children.length) card.append(head, table, foot);
+    else card.append(head, table);
+
+    const hint = el('div', 'sd-te-stats-hint');
+    const parts = [`Drag a slider or type a value`];
+    if (rules.evs) parts[0] += ` — ${rules.unit} snap to multiples of ${rules.step}`;
+    if (rules.budget) parts[0] += ' and can never exceed the budget';
+    if (rules.natures) parts.push('Use the ▲ ▼ buttons to pick which stat your nature boosts and lowers');
+    hint.textContent = `${parts.join('. ')}.`;
+    form.prepend(card, hint, native);
+  }
+
+  function syncStatEditor(section, room) {
+    const card = section.querySelector('.sd-te-stats');
+    const set = room.curSet;
+    if (!card || !set) return;
+    const rules = statRules(room);
+    const nature = (window.BattleNatures && BattleNatures[set.nature || 'Serious']) || {};
+    const pending = section.sdPendingNature || {};
+    const plus = nature.plus || pending.plus || '';
+    const minus = nature.minus || pending.minus || '';
+    const species = room.curTeam.dex.species.get(set.species);
+    let baseTotal = 0;
+    for (const row of card.querySelectorAll('.sd-te-stat')) {
+      const stat = row.dataset.stat;
+      const ev = statEV(set, rules, stat);
+      baseTotal += species.baseStats[stat] || 0;
+      const effect = nature.plus === stat ? 'plus' : nature.minus === stat ? 'minus' : '';
+      if (row.dataset.nature !== effect) row.dataset.nature = effect;
+      const field = row.querySelector('.sd-te-ev');
+      if (document.activeElement !== field && field.value !== String(ev)) field.value = String(ev);
+      const [down, up] = row.querySelectorAll('.sd-te-step');
+      down.disabled = ev <= 0;
+      up.disabled = ev >= rules.cap || Boolean(rules.budget && totalEVs(set, rules) + rules.step > rules.budget);
+      const slider = row.querySelector('.evslider');
+      if (slider) {
+        const fill = `${Math.round(Math.min(ev, rules.cap) / rules.cap * 1000) / 10}%`;
+        if (slider.style.getPropertyValue('--sd-fill') !== fill) slider.style.setProperty('--sd-fill', fill);
+      }
+      for (const button of row.querySelectorAll('.sd-te-nature-dir')) {
+        const chosen = button.dataset.dir === 'plus' ? plus === stat : minus === stat;
+        const state = chosen ? (effect ? 'active' : 'pending') : '';
+        if (button.dataset.state !== state) button.dataset.state = state;
+        button.setAttribute('aria-pressed', String(chosen));
+      }
+      setText(row.querySelector('.sd-te-stat-total strong'), String(room.getStat(stat, set)));
+      setText(row.querySelector('.sd-te-stat-total small'), effect === 'plus' ? '+10%' : effect === 'minus' ? '−10%' : '');
+    }
+    setText(card.querySelector('.sd-te-stats-sub'), `Level ${set.level || 100} · Base stat total ${baseTotal}`);
+    const budget = card.querySelector('.sd-te-budget');
+    if (budget) {
+      const total = totalEVs(set, rules);
+      const state = total > rules.budget ? 'over' : total === rules.budget ? 'full' : '';
+      if (budget.dataset.state !== state) budget.dataset.state = state;
+      setText(budget.querySelector('.sd-te-budget-value'), `${total} / ${rules.budget}`);
+      const bar = budget.querySelector('.sd-te-budget-bar');
+      bar.setAttribute('aria-valuenow', String(total));
+      const width = `${Math.min(100, total / rules.budget * 100)}%`;
+      if (bar.firstChild.style.width !== width) bar.firstChild.style.width = width;
+      const left = rules.budget - total;
+      setText(budget.querySelector('.sd-te-budget-note'), left === 0 ? `All ${rules.unit} assigned`
+        : left > 0 ? `${left} ${rules.unit} left to assign` : `${-left} ${rules.unit} over budget`);
+    }
+    const select = section.querySelector('select[name="nature"]');
+    if (select && select.value !== (set.nature || 'Serious') && document.activeElement !== select) select.value = set.nature || 'Serious';
+  }
+
+  function totalEVs(set, rules) {
+    return STAT_IDS.reduce((sum, stat) => sum + (set.evs && set.evs[stat] || 0), 0) * (rules.budget ? 1 : 0);
+  }
+
+  // Writes through Showdown's EV input, keeping its +/− nature suffix so statChange leaves the
+  // nature alone. Typed values and steps stay within the per-stat cap and the total budget.
+  function setStatEV(section, room, stat, value, snap) {
+    const rules = statRules(room);
+    const set = room.curSet;
+    let ev = Math.max(0, Math.min(rules.cap, Math.floor(Number(value) || 0)));
+    if (snap) ev = Math.round(ev / rules.step) * rules.step;
+    if (rules.budget) {
+      const others = totalEVs(set, rules) - (set.evs && set.evs[stat] || 0);
+      const available = Math.max(0, rules.budget - others);
+      if (ev > available) ev = snap ? Math.floor(available / rules.step) * rules.step : available;
+    }
+    ev = Math.min(ev, rules.cap);
+    const input = section.querySelector(`input[name="stat-${stat}"]`);
+    if (!input) return;
+    const field = section.querySelector(`.sd-te-stat[data-stat="${stat}"] .sd-te-ev`);
+    if (field && (snap || Number(field.value) > ev)) field.value = String(ev);
+    input.value = `${ev || ''}${room.plus === stat ? '+' : room.minus === stat ? '-' : ''}`;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  // ▲/▼ pick the boosted and lowered stat. A nature needs both, so a lone choice is held
+  // (shown dimmed) with a neutral nature until its partner is picked.
+  function setNatureStat(section, room, stat, dir, force) {
+    const set = room.curSet;
+    const nature = BattleNatures[set.nature || 'Serious'] || {};
+    const pending = section.sdPendingNature || {};
+    let plus = nature.plus || pending.plus || '';
+    let minus = nature.minus || pending.minus || '';
+    if (dir === 'plus') {
+      plus = plus === stat && !force ? '' : stat;
+      if (minus === stat) minus = '';
+    } else {
+      minus = minus === stat && !force ? '' : stat;
+      if (plus === stat) plus = '';
+    }
+    const name = plus && minus
+      ? Object.keys(BattleNatures).find(id => BattleNatures[id].plus === plus && BattleNatures[id].minus === minus)
+      : 'Serious';
+    const select = section.querySelector('select[name="nature"]');
+    if (!select || !name) return;
+    select.value = name;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    section.sdPendingNature = plus && minus ? {} : { plus, minus };
+    syncStatEditor(section, room);
+  }
+
+  function applyStatSpread(section, room, evs, nature) {
+    room.curSet.evs = Object.fromEntries(STAT_IDS.map(stat => [stat, evs[stat] || 0]));
+    room.curSet.nature = nature;
+    section.sdPendingNature = {};
+    // Without an event, natureChange re-syncs the EV inputs, sliders and graph, then saves.
+    inForm(room, section, 'stats', () => room.natureChange());
+    section.dataset.key = formKey(room);
+    syncStatEditor(section, room);
   }
 
   function formKey(room) {
