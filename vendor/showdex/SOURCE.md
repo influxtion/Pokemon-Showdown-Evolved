@@ -17,6 +17,18 @@ of each runtime asset; the script verifies the rebuilt files against it.
 `--record` intentionally replaces the tracked manifest and is for reviewed
 source or patch updates only.
 
+The build reproduces the same hashes on Windows, Linux and macOS. The manifest
+was recorded on Windows, so the script pins that platform's two
+byte-affecting defaults everywhere. The checkout uses `core.autocrlf=true`, so
+text files are CRLF; the SVGs are copied verbatim and `main.js` embeds the SCSS
+sources in its CSS source maps. pnpm runs with
+`virtual-store-dir-max-length=60`; webpack derives module IDs from
+`node_modules/.pnpm` paths, and other platforms default to 120. An existing
+`out/showdex-source` made under other settings is re-checked-out and its
+`node_modules` rebuilt automatically. On November 29, 2026, a Linux build of the
+v0.4.0 inputs matched the Windows-built `main.js` from the v0.4.0 release byte
+for byte. Current main reproduced all 57 manifest hashes on Linux.
+
 The desktop patch reports `loaded` only when Showdex has created and rendered
 the classic client's Hellodex room. It reports `failed` when that check or
 startup fails. The app currently embeds Showdown's classic client.
