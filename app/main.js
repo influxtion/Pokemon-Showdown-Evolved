@@ -28,6 +28,7 @@ const { launcherUrl, launcherFrame, httpsHost, denyPermissions } = require('./se
 const { ShowdexIntegration, registerShowdexScheme } = require('./showdex-integration');
 const { tabShortcut } = require('./shortcuts');
 const { applicationMenu } = require('./application-menu');
+const { registerLinuxDesktop, ICON_DIR } = require('./linux-desktop');
 const { Updates, restartBlocker, RELEASES_URL } = require('./updates');
 let updates = null;
 let updateInstalling = false;
@@ -305,7 +306,8 @@ function createWindow() {
     minWidth: 1024,
     minHeight: 640,
     title: 'Pokemon Showdown Evolved',
-    icon: path.join(RENDERER_DIR, 'assets', process.platform === 'win32' ? 'app.ico' : 'logo.png'),
+    // X11 rejects an oversized window icon, so Linux gets 512px; macOS takes the bundle's icns.
+    icon: process.platform === 'win32' ? path.join(RENDERER_DIR, 'assets', 'app.ico') : path.join(ICON_DIR, '512x512.png'),
     backgroundColor: background(),
     show: false,
     opacity: process.env.SHOWDOWN_DESKTOP_BACKGROUND === '1' ? 0 : 1,
@@ -1055,6 +1057,14 @@ app.whenReady().then(async () => {
   if (!primaryInstance) return;
   logger = new Logger(app.getPath('userData'));
   logger.write('app-started');
+  // Unpackaged runs show Electron's own Dock icon; packaged builds use build/icon.icns.
+  if (process.platform === 'darwin' && !app.isPackaged) app.dock?.setIcon(path.join(ICON_DIR, '512x512.png'));
+  try {
+    const desktop = registerLinuxDesktop({ app });
+    if (desktop.changed) logger.write('linux-desktop-registered');
+  } catch {
+    logger.write('linux-desktop-failed');
+  }
   settings = new Settings(app.getPath('userData'));
   showdexInstaller = new ShowdexInstaller(app.getPath('userData'));
   // Keep an existing developer opt-in working; new installs use only the per-profile copy.

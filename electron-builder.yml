@@ -82,7 +82,8 @@ nsis:
   createStartMenuShortcut: true
   artifactName: Pokemon-Showdown-Evolved-Windows-Installer-${version}-${arch}.${ext}
 mac:
-  icon: renderer/assets/logo.png
+  # Generated from logo.png with Apple's 824px-in-1024px icon grid.
+  icon: build/icon.icns
   category: public.app-category.games
   forceCodeSigning: true
   hardenedRuntime: true
@@ -97,7 +98,10 @@ mac:
 dmg:
   sign: true
 linux:
-  icon: renderer/assets/logo.png
+  # Sized PNGs (NxN.png); the app also registers these for AppImage/tar.gz (app/linux-desktop.js).
+  icon: renderer/assets/icons
+  # Names the .desktop file after package.json desktopName, which Electron uses as the app_id.
+  syncDesktopName: true
   category: Game
   executableName: pokemon-showdown-evolved
   artifactName: Pokemon.Showdown.Evolved.${version}.Linux-${arch}.${ext}

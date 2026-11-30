@@ -5,6 +5,7 @@
   "description": "Pokemon Showdown Evolved: a desktop workspace for battles, Showdex and replay notes.",
   "license": "AGPL-3.0-or-later",
   "main": "app/main.js",
+  "desktopName": "pokemon-showdown-evolved.desktop",
   "engines": {
     "node": ">=24"
   },
