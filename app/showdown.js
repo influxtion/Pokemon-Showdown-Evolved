@@ -1300,6 +1300,9 @@ function installTeamEditor() {
       step: evs ? 4 : 1,
       // Showdown counts 510, but only 508 changes a stat.
       budget: gen > 2 && (points || evs) ? (points ? 66 : 508) : 0,
+      // The legal total: 509 and 510 are allowed and simply waste the remainder, as in Showdown's
+      // own "remaining" count (client-teambuilder.js updateStatForm).
+      limit: points ? 66 : 510,
       unit: points ? 'Points' : evs ? 'EVs' : 'AVs',
       defaultEV: gen > 2 ? 0 : 252,
       natures: gen > 2,
@@ -1547,16 +1550,16 @@ function installTeamEditor() {
     const budget = card.querySelector('.sd-te-budget');
     if (budget) {
       const total = totalEVs(set, rules);
-      const state = total > rules.budget ? 'over' : total === rules.budget ? 'full' : '';
+      const over = total > rules.limit;
+      const state = over ? 'over' : total >= rules.budget ? 'full' : '';
       if (budget.dataset.state !== state) budget.dataset.state = state;
-      setText(budget.querySelector('.sd-te-budget-value'), `${total} / ${rules.budget}`);
+      setText(budget.querySelector('.sd-te-budget-value'), `${total} / ${total > rules.budget ? rules.limit : rules.budget}`);
       const bar = budget.querySelector('.sd-te-budget-bar');
       bar.setAttribute('aria-valuenow', String(total));
       const width = `${Math.min(100, total / rules.budget * 100)}%`;
       if (bar.firstChild.style.width !== width) bar.firstChild.style.width = width;
-      const left = rules.budget - total;
-      setText(budget.querySelector('.sd-te-budget-note'), left === 0 ? `All ${rules.unit} assigned`
-        : left > 0 ? `${left} ${rules.unit} left to assign` : `${-left} ${rules.unit} over budget`);
+      setText(budget.querySelector('.sd-te-budget-note'), over ? `${total - rules.limit} ${rules.unit} over the limit`
+        : total >= rules.budget ? `All ${rules.unit} assigned` : `${rules.budget - total} ${rules.unit} left to assign`);
     }
     const select = section.querySelector('select[name="nature"]');
     if (select && select.value !== (set.nature || 'Serious') && document.activeElement !== select) select.value = set.nature || 'Serious';

@@ -9,6 +9,16 @@ const path = require('node:path');
 const { app, BrowserWindow, session } = require('electron');
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'showdown-teambuilder-'));
 app.setPath('userData', profile);
+// Electron's capture intermittently fails with UnknownVizError; retry only that.
+async function captureImage(contents) {
+  for (let attempt = 0; ; attempt++) {
+    try { return await contents.capturePage(); }
+    catch (error) {
+      if (!String(error).includes('UnknownVizError') || attempt >= 3) throw error;
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
+  }
+}
 fs.writeFileSync(path.join(profile, 'settings.json'), JSON.stringify({
   theme: 'dark', homeLayout: 'classic', startPage: 'showdown', showdexPrompted: true,
 }));
@@ -173,6 +183,12 @@ app.whenReady().then(async () => {
     { nature: 'Impish', hp: 252, def: 252, spd: 4, atk: 0 }, 'quick spread sets EVs and nature');
   assert.equal(await js('document.querySelector(".sd-te-budget-value").textContent'), '508 / 508');
   assert.equal(await js('document.querySelector(".sd-te-budget").dataset.state'), 'full');
+  // An imported 252/252/4+2 spread totals a legal 510, as Showdown itself allows.
+  await change('.sd-te-form [name=stat-spe]', '2', 'input');
+  assert.equal(await js('tb.curSet.evs.spe'), 2);
+  assert.deepEqual(await js('[document.querySelector(".sd-te-budget").dataset.state, document.querySelector(".sd-te-budget-value").textContent, document.querySelector(".sd-te-budget-note").textContent]'),
+    ['full', '510 / 510', 'All EVs assigned'], 'a 510 EV total is legal, not over budget');
+  await change('.sd-te-form [name=stat-spe]', '0', 'input');
   await typeEV('spe', '252');
   assert.equal(await js('tb.curSet.evs.spe'), 0, 'typed EVs never exceed the budget');
   await clickIn(`${statRow('def')} .sd-te-step[data-step="-1"]`);
@@ -205,7 +221,7 @@ app.whenReady().then(async () => {
     for (const [width, height] of [[1600,900], [1366,768], [1024,640]]) {
       win.setSize(width, height);
       await pause(350);
-      await client.capturePage();
+      await captureImage(client);
       await pause(250);
       const layout = await js(`(() => {
         const rect = selector => {const n=document.querySelector(selector),r=n.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height,scroll:n.scrollWidth,client:n.clientWidth,scrollHeight:n.scrollHeight,clientHeight:n.clientHeight};};
@@ -226,19 +242,19 @@ app.whenReady().then(async () => {
       const size = layout.viewport >= 1500 ? 'wide' : layout.viewport >= 1250 ? 'default' : 'compact';
       assert.ok(layout.stats.y < layout.editor.bottom - (size === 'compact' ? 40 : 80), 'stat table starts in view');
       assert.ok(overflow < STAT_SCROLL[size], `editor needs only a short scroll (${overflow}px at ${layout.viewport}px)`);
-      fs.writeFileSync(path.join(output, `workspace-${width}-${theme}.png`), (await client.capturePage()).toPNG());
+      fs.writeFileSync(path.join(output, `workspace-${width}-${theme}.png`), (await captureImage(client)).toPNG());
       await js('document.querySelector(".teamchartbox.individual").scrollTop=9999; 0');
       await pause(100);
-      fs.writeFileSync(path.join(output, `stats-${width}-${theme}.png`), (await client.capturePage()).toPNG());
+      fs.writeFileSync(path.join(output, `stats-${width}-${theme}.png`), (await captureImage(client)).toPNG());
       await js('document.querySelector(".teamchartbox.individual").scrollTop=0; 0');
       if (width === 1024) {
         await js(`document.querySelector('${detailsExtra} > summary').click(); document.querySelector('${statsExtra} > summary').click(); 0`);
         await pause(100);
         const expanded = await js(`(() => {const editor=document.querySelector('.teamchartbox.individual');return {scroll:editor.scrollWidth,client:editor.clientWidth};})()`);
         assert.ok(expanded.scroll <= expanded.client + 1, 'expanded controls fit the narrow editor');
-        fs.writeFileSync(path.join(output, `details-expanded-${theme}.png`), (await client.capturePage()).toPNG());
+        fs.writeFileSync(path.join(output, `details-expanded-${theme}.png`), (await captureImage(client)).toPNG());
         await js('document.querySelector(".teamchartbox.individual").scrollTop=9999; 0');
-        fs.writeFileSync(path.join(output, `tools-expanded-${theme}.png`), (await client.capturePage()).toPNG());
+        fs.writeFileSync(path.join(output, `tools-expanded-${theme}.png`), (await captureImage(client)).toPNG());
         await js(`document.querySelector('${detailsExtra} > summary').click(); document.querySelector('${statsExtra} > summary').click(); document.querySelector('.teamchartbox.individual').scrollTop=0; 0`);
       }
       for (const field of ['pokemon', 'item', 'ability', 'move1']) {
@@ -263,9 +279,9 @@ app.whenReady().then(async () => {
           assert.equal(await js(`(() => {const p=document.querySelector('.teambuilder-results'),s=p.querySelector('.bstcol');return !s || s.getBoundingClientRect().right<=p.getBoundingClientRect().right;})()`), true, 'all Pokémon stat columns reachable');
           await js('document.querySelector(".teambuilder-results").scrollLeft=0; 0');
         }
-        await client.capturePage();
+        await captureImage(client);
         await pause(100);
-        fs.writeFileSync(path.join(output, `roster-${field}-${width}-${theme}.png`), (await client.capturePage()).toPNG());
+        fs.writeFileSync(path.join(output, `roster-${field}-${width}-${theme}.png`), (await captureImage(client)).toPNG());
       }
     }
   }
@@ -279,7 +295,7 @@ app.whenReady().then(async () => {
     await focusField(field);
     await until(() => js(`document.querySelector('.sd-te-picker input')?.dataset.for === ${JSON.stringify(field)}`), field + ' browse');
     await pause(100);
-    fs.writeFileSync(path.join(output, `roster-${field}-1024-dark.png`), (await client.capturePage()).toPNG());
+    fs.writeFileSync(path.join(output, `roster-${field}-1024-dark.png`), (await captureImage(client)).toPNG());
   }
   // Native per-Pokémon text import remains inline and changes the intended slot.
   await js('document.querySelector(".setmenu button[name=importSet]").click(); 0');
@@ -289,7 +305,7 @@ app.whenReady().then(async () => {
   assert.equal(await js('tb.curSetList[1].species'), 'Corviknight');
   await js('document.querySelector(".sd-te-full").click(); 0');
   await until(() => js('!!document.querySelector(".sd-te-paste")'), 'overview');
-  fs.writeFileSync(path.join(output, 'overview.png'), (await client.capturePage()).toPNG());
+  fs.writeFileSync(path.join(output, 'overview.png'), (await captureImage(client)).toPNG());
   await js('document.querySelector(".sd-te-actions [name=import]").click(); 0');
   await until(() => js('!!document.querySelector(".teamedit textarea")'), 'whole team export');
   assert.match(await js('document.querySelector(".teamedit textarea").value'), /Chomper \(Garchomp\)/);
@@ -340,7 +356,7 @@ app.whenReady().then(async () => {
     try {
       console.error(await client.executeJavaScript('({chart:tb.curChartName,type:tb.curChartType,active:document.activeElement?.outerHTML.slice(0,400),proxy:document.querySelector(".sd-te-picker input")?.outerHTML,set:tb.curSet})'));
       fs.writeFileSync(path.join(output, 'failure.html'), await client.executeJavaScript('document.querySelector("#room-teambuilder")?.outerHTML || document.body.outerHTML'));
-      fs.writeFileSync(path.join(output, 'failure.png'), (await client.capturePage()).toPNG());
+      fs.writeFileSync(path.join(output, 'failure.png'), (await captureImage(client)).toPNG());
     } catch {}
   }
   app.exit(1);
