@@ -57,30 +57,27 @@ app.whenReady().then(async () => {
       const layout = await js(`(() => {
         const r = app.rooms[${JSON.stringify(id)}];
         const rect = n => { if(!n) return null; const b=n.getBoundingClientRect(); const s=getComputedStyle(n); return {x:b.x,y:b.y,w:b.width,h:b.height,display:s.display}; };
-        return {current:app.curRoom.id, width:innerWidth, height:innerHeight, compact:r.el.classList.contains('sd-calcdex-compact'), field:rect(r.el.querySelector('.battle')), controls:rect(r.el.querySelector('.battle-controls')), chat:rect(r.el.querySelector('.battle-log')),calc:rect(document.querySelector('.sd-calcdex-docked'))};
+        return {current:app.curRoom.id, width:innerWidth, height:innerHeight, field:rect(r.el.querySelector('.battle')), controls:rect(r.el.querySelector('.battle-controls')), chat:rect(r.el.querySelector('.battle-log')), tabs:rect(r.el.querySelector('.sd-battle-tabs')), calc:rect(document.querySelector('.sd-calcdex-docked'))};
       })()`);
       assert.equal(layout.current, id);
       assert.ok(layout.calc && layout.calc.display !== 'none');
+      assert.ok(layout.tabs && layout.tabs.display !== 'none', 'log and Showdex tabs shown');
       assert.ok(layout.calc.x >= layout.field.x + layout.field.w, 'calculator never covers the field');
       assert.ok(layout.calc.x + layout.calc.w <= layout.width, 'calculator fits client');
-      assert.ok(layout.calc.y + layout.calc.h <= layout.height, 'calculator scroll area fits client');
+      assert.ok(layout.calc.y + layout.calc.h <= layout.height, 'calculator fits client height');
       assert.ok(layout.controls.y >= layout.field.y + layout.field.h, 'controls below field');
-      if (layout.compact) {
-        assert.ok(layout.chat.y >= layout.controls.y + layout.controls.h, 'compact chat below controls');
-      } else {
-        assert.ok(layout.chat.x >= layout.field.x + layout.field.w, 'chat beside the battlefield');
-        assert.ok(layout.chat.x + layout.chat.w <= layout.calc.x, 'chat to the left of calculator');
-        assert.ok(layout.chat.w >= 220, 'chat remains readable');
-      }
+      assert.equal(Math.round(layout.calc.x), Math.round(layout.chat.x), 'calculator takes the log column');
+      assert.equal(Math.round(layout.calc.w), Math.round(layout.chat.w), 'calculator as wide as the log column');
+      assert.ok(layout.tabs.y + layout.tabs.h <= layout.calc.y, 'tabs above the calculator');
       fs.writeFileSync(path.join(captures, `dock-${theme}-${width}.png`), (await view.webContents.capturePage()).toPNG());
     }
   }
-  const toggle = `app.rooms[${JSON.stringify(id)}].el.querySelector('.sd-showdex-dock-toggle').click(); 0`;
-  await js(toggle);
-  await until(() => js('!document.querySelector(".sd-calcdex-docked")'), 'hide dock');
-  assert.equal(await js(`app.rooms[${JSON.stringify(id)}].el.classList.contains('sd-calcdex-battle')`), false);
-  await js(toggle);
-  await until(() => js('!!document.querySelector(".sd-calcdex-docked")'), 'reopen dock');
+  const tab = (room, view) => js(`app.rooms[${JSON.stringify(room)}].el.querySelector('.sd-battle-tab[data-view=${view}]').click(); 0`);
+  await tab(id, 'log');
+  await until(() => js('!document.querySelector(".sd-calcdex-docked")'), 'battle log tab hides the calculator');
+  assert.equal(await js(`getComputedStyle(app.rooms[${JSON.stringify(id)}].el.querySelector('.battle-log')).visibility`), 'visible');
+  await tab(id, 'calc');
+  await until(() => js('!!document.querySelector(".sd-calcdex-docked")'), 'Showdex tab shows the calculator');
   await page("window.desktop.showdown('focus-room', {room:'view-hellodex'})");
   await until(() => js('!document.querySelector(".sd-calcdex-docked")'), 'dock hidden on another tab');
   await page(`window.desktop.showdown('focus-room', {room:${JSON.stringify('view-calcdex-' + id.replaceAll('-', ''))}})`);
@@ -89,11 +86,15 @@ app.whenReady().then(async () => {
   const second = 'battle-gen9ou-999999998';
   await js(`Dex.prefs('onepanel', true); app.receive(${JSON.stringify(log.replaceAll(id, second))}); app.focusRoom(${JSON.stringify(second)}); 0`);
   await until(() => js(`!!app.rooms[${JSON.stringify(second)}]?.battle?.calcdexInit`), 'second calculator');
-  await until(() => js(`!!app.rooms[${JSON.stringify(second)}].el.querySelector('.sd-showdex-dock-toggle')`), 'overlay dock button');
+  await until(() => js(`!!app.rooms[${JSON.stringify(second)}].el.querySelector('.sd-battle-tabs')`), 'overlay dock tabs');
   assert.equal(await js(`!!app.rooms[${JSON.stringify(second)}].el.querySelector('[class*="Calcdex-module-overlayContainer--"]')`), true);
-  await js(`app.rooms[${JSON.stringify(second)}].el.querySelector('.sd-showdex-dock-toggle').click(); 0`);
-  await until(() => js(`app.rooms[${JSON.stringify(second)}].el.classList.contains('sd-calcdex-battle')`), 'overlay dock visible');
-  assert.equal(await js(`!!app.rooms[${JSON.stringify(second)}].el.querySelector('.battle-log-add button:disabled')`), false, 'chat stays available beside overlay');
+  await tab(second, 'calc');
+  await until(() => js(`app.rooms[${JSON.stringify(second)}].el.classList.contains('sd-calcdex-shown')`), 'overlay dock visible');
+  await tab(second, 'log');
+  await until(() => js(`!app.rooms[${JSON.stringify(second)}].el.classList.contains('sd-calcdex-shown')`), 'overlay hidden from the log tab');
+  assert.equal(await js(`!!app.rooms[${JSON.stringify(second)}].el.querySelector('.battle-log-add button:disabled')`), false, 'chat stays available after the overlay');
+  await tab(second, 'calc');
+  await until(() => js(`app.rooms[${JSON.stringify(second)}].el.classList.contains('sd-calcdex-shown')`), 'overlay shown again');
   // Receiving a move must still update Showdex's battle state while docked.
   await js(`app.receive(${JSON.stringify('>' + second + '\n|move|p1a: Pikachu|Thunderbolt|p2a: Charizard\n|-damage|p2a: Charizard|50/100\n|turn|2\n')}); 0`);
   await until(() => js(`app.rooms[${JSON.stringify(second)}].el.querySelector('[data-showdex-module=calcdex]')?.textContent.includes('50%')`), 'calculator follows battle HP');
@@ -119,6 +120,6 @@ app.whenReady().then(async () => {
   await js(`app.removeRoom(${JSON.stringify(second)}); app.focusRoom('view-hellodex'); 0`);
   await until(() => js('!document.querySelector(".sd-calcdex-docked")'), 'closed battle cleaned up');
   assert.ok((await js('window.__dockSent')).every(args => String(args[0]).includes('/leave')), 'only local fixture cleanup attempted a send');
-  console.log('PASS Showdex dock: themes, widths, non-overlapping layout, hide/show and tab navigation');
+  console.log('PASS Showdex dock: themes, widths, log/Showdex tabs, non-overlapping layout and tab navigation');
   app.exit(0);
 }).catch(error => { console.error(error); app.exit(1); });

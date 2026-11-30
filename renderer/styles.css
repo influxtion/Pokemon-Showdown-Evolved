@@ -1174,6 +1174,26 @@ a.list-row:hover { background: var(--bg-hover); text-decoration: none; }
 .main > .topbar { grid-row: 2; }
 .main > .challenge-bars { grid-row: 3; }
 .main > :not(.tabstrip):not(.topbar):not(.challenge-bars) { grid-row: 4; }
+
+/* Chat dock (renderer/chat-dock.js): a column on the right of every page, below the top bars,
+   that the Showdown client's chat is laid over. The page makes room for it. */
+.main { grid-template-columns: minmax(0, 1fr) var(--chat-dock-w, 0px); }
+.main > :is(.tabstrip, .topbar, .challenge-bars) { grid-column: 1 / -1; }
+.main > :not(.tabstrip):not(.topbar):not(.challenge-bars):not(.chat-dock) { grid-column: 1; }
+.main > .chat-dock { grid-column: 2; }
+.chat-dock {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--border);
+  background: var(--bg-panel);
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+html:not(.chat-docked) .chat-dock { display: none; }
+.chat-dock { overflow: hidden; }
+.chat-dock-note { max-width: 100%; padding: 0 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .challenge-bars { display: flex; flex-direction: column; min-width: 0; }
 .challenge-bars[hidden] { display: none; }
 .banner--challenge { border-left-color: var(--primary); gap: var(--space-2); padding: 6px var(--space-4); font-size: var(--fs-md); min-width: 0; }
@@ -1259,6 +1279,20 @@ a.list-row:hover { background: var(--bg-hover); text-decoration: none; }
 .hub--classic .hero-links { display: none; }
 @media (max-width: 1240px) {
   .hub--classic .hub-grid { grid-template-columns: 340px minmax(0, 1fr); }
+}
+/* Short windows (the default 1366x768 among them): Classic fits without scrolling. The two
+   quiet actions share a row and the gaps tighten. html:root body outranks the spacing presets
+   in home-appearance.css, which load later. */
+@media (max-height: 820px) {
+  html:root body .hub { padding-top: 20px; padding-bottom: 20px; gap: 16px; }
+  html:root body .hub--classic .hub-grid { row-gap: 10px; }
+  html:root body .hub--classic .hero--menu { padding-top: 16px; padding-bottom: 16px; }
+  html:root body .hub--classic .hero--menu .hero-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  html:root body .hub--classic .hero--menu .hero-actions > :is(.btn-battle, #cancel-search, .hero-challenge) { grid-column: 1 / -1; }
+  html:root body .hub--classic .hero--menu .hero-challenge { order: 1; }
 }
 
 .hub-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }

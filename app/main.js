@@ -20,6 +20,7 @@ const { PracticeSession } = require('./practice-session');
 const { CloudEngine, LocalEngine, MetamonEngine } = require('./practice-engines');
 const { PracticeView } = require('./practice-view');
 const { battleResizeScript, widthFromMessage } = require('./battle-resize');
+const chatDock = require('./chat-dock');
 const { PracticeTeams, FORMATS: TEAM_FORMATS } = require('./practice-teams');
 const { Logger } = require('./logging');
 const { WindowState } = require('./window-state');
@@ -43,7 +44,7 @@ let showdexApplied = false;
 let showdexLoadFailed = false;
 
 const RENDERER_DIR = path.join(__dirname, '..', 'renderer');
-const CLIENT_CSS = ['client-theme.css', 'client-shell.css', 'client-profile.css', 'client-battle.css', 'client-ladder.css', 'client-teambuilder.css', 'client-community.css', 'client-messages.css', 'client-rooms.css', 'client-friends.css', 'client-chat.css', 'client-tournament.css', 'showdex-theme.css']
+const CLIENT_CSS = ['client-theme.css', 'client-shell.css', 'client-profile.css', 'client-battle.css', 'client-ladder.css', 'client-teambuilder.css', 'client-community.css', 'client-messages.css', 'client-rooms.css', 'client-friends.css', 'client-chat.css', 'client-tournament.css', 'showdex-theme.css', 'client-chat-dock.css']
   .map((file) => fs.readFileSync(path.join(__dirname, file), 'utf8')).join('\n');
 // Restyled battle room, injected only while Settings > Battle screen is the launcher style, so
 // switching takes effect at once without reloading a battle.
@@ -109,6 +110,107 @@ function saveBattleWidth(text, from) {
   }
   if (from !== 'practice') practiceView?.run(code);
 }
+// Chat dock (app/chat-dock.js). The one client view goes where the chat belongs: across the
+// Showdown page (which leaves the chat a column), over a launcher page's chat column, or over the
+// space a practice battle leaves free. placeClient works out which from these.
+let clientHost = null; // play.html's client area, widened over its chat column
+let chatColumn = null; // a launcher page's chat column, and the page area a popup may widen over
+let practiceSlot = null; // the space the practice battle view left for the chat, in that view
+let chatPopup = false; // a client popup is open while the view shows only the chat
+let clientShell = false; // the last session read found the launcher shell running in the client
+let dockKey = ''; // the options last sent to the client page
+let clientClear = false; // the client view is see-through, widened over a page for a popup
+
+const dockOn = () => Boolean(settings?.get('chatDock') && clientShell);
+const dockConfig = (mode, at) => chatDock.dockOptions({ mode, at, width: settings.get('chatDockWidth'),
+  room: settings.get('chatDockRoom'), folded: settings.get('chatDockFolded') });
+// Where a rectangle sits inside another, in the inner view's coordinates.
+const within = (outer, inner) => ({ x: inner.x - outer.x, y: inner.y - outer.y, width: inner.width, height: inner.height });
+const practiceDockScript = () => chatDock.chatDockScript(dockConfig(dockOn() ? 'reserve' : 'off'));
+
+function sendDock(mode, at) {
+  const contents = client?.webContents;
+  const options = dockConfig(mode, at);
+  const key = JSON.stringify(options);
+  if (!contents || contents.isDestroyed() || contents.isLoading() || key === dockKey) return;
+  dockKey = key;
+  contents.executeJavaScript(chatDock.chatDockScript(options)).catch(() => { dockKey = ''; });
+}
+
+function placeClient() {
+  if (!client || !win || win.isDestroyed()) return;
+  let mode = 'off';
+  let bounds = null;
+  let at = null;
+  let raise = false;
+  const practiceArea = practiceView?.shown() ? practiceView.bounds : null;
+  if (clientHost) {
+    bounds = clientHost;
+    mode = dockOn() ? 'host' : 'off';
+  } else if (dockOn() && practiceArea && practiceSlot) {
+    const slot = {
+      x: practiceArea.x + Math.min(practiceSlot.x, practiceArea.width - 1),
+      y: practiceArea.y + Math.min(practiceSlot.y, practiceArea.height - 1),
+    };
+    slot.width = Math.min(practiceSlot.width, practiceArea.x + practiceArea.width - slot.x);
+    slot.height = Math.min(practiceSlot.height, practiceArea.y + practiceArea.height - slot.y);
+    bounds = chatPopup ? practiceArea : slot;
+    if (chatPopup) at = within(practiceArea, slot);
+    mode = 'only';
+    raise = true;
+  } else if (dockOn() && chatColumn) {
+    bounds = chatPopup ? chatColumn.area : chatColumn.dock;
+    if (chatPopup) at = within(chatColumn.area, chatColumn.dock);
+    mode = 'only';
+  }
+  sendDock(mode, at);
+  // Widened for a popup, the client dims the page under it rather than hiding it.
+  const clear = mode === 'only' && chatPopup;
+  if (clear !== clientClear) {
+    clientClear = clear;
+    client.setBackgroundColor(clear ? '#00000000' : background());
+  }
+  if (!bounds) {
+    client.setVisible(false);
+    return;
+  }
+  // Over the practice battle view, which was added after the client, and over the replay view
+  // while widened for a popup.
+  if ((raise || clear) && win.contentView.children.at(-1) !== client) win.contentView.addChildView(client);
+  client.setBounds(bounds);
+  client.setVisible(true);
+}
+
+// Settings changed or the shell came or went: both views take the new options, and the launcher
+// page resizes its column.
+function refreshDock() {
+  dockKey = '';
+  placeClient();
+  practiceView?.run(practiceDockScript());
+  if (win && !win.isDestroyed()) win.webContents.send('chat:changed', settings.snapshot());
+}
+
+// The client and practice pages report on their console (see chatMessage in app/chat-dock.js).
+function chatFromClient(text) {
+  const message = chatDock.chatMessage(text);
+  if (message?.type === 'popup' && message.open !== chatPopup) {
+    chatPopup = message.open;
+    placeClient();
+  } else if (message?.type === 'room' && message.room !== settings.get('chatDockRoom')) {
+    try { settings.set('chatDockRoom', message.room); } catch { /* Kept for this session only. */ }
+  } else if (message?.type === 'fold' && message.folded !== settings.get('chatDockFolded')) {
+    try { settings.set('chatDockFolded', message.folded); } catch { /* The page folds anyway; it is just not kept. */ }
+    refreshDock();
+  }
+}
+
+function chatFromPractice(text) {
+  const message = chatDock.chatMessage(text);
+  if (message?.type !== 'slot') return;
+  practiceSlot = message.rect;
+  placeClient();
+}
+
 let choosingReplayImport = false;
 let undoingReplayImport = false;
 let replayDirty = false;
@@ -230,7 +332,9 @@ function ensureClient() {
   });
   contents.on('render-process-gone', () => logger.write('client-process-gone'));
   contents.on('console-message', (event) => {
-    if (event.frame === contents.mainFrame && isShowdownUrl(event.frame.url)) saveBattleWidth(event.message, 'client');
+    if (event.frame !== contents.mainFrame || !isShowdownUrl(event.frame.url)) return;
+    saveBattleWidth(event.message, 'client');
+    chatFromClient(event.message);
   });
   // Re-applied on every load; the stylesheet follows prefers-color-scheme, which tracks nativeTheme.
   contents.on('dom-ready', () => {
@@ -240,6 +344,9 @@ function ensureClient() {
     bridge.installFormatModal();
     bridge.installTeamsView();
     bridge.installTeamEditor();
+    dockKey = '';
+    chatPopup = false;
+    placeClient();
     showdexApplied = Boolean(showdexBundle.installed && settings.get('showdexEnabled'));
     showdexLoadFailed = false;
     if (showdexApplied) bridge.loadShowdex().then((loaded) => {
@@ -290,8 +397,11 @@ function ensureClient() {
   return client;
 }
 
+// Leaves the Showdown page's area; the client stays on as the chat column when docking is on.
 function hideClient() {
-  if (client) client.setVisible(false);
+  clientHost = null;
+  chatPopup = false;
+  placeClient();
 }
 
 function windowDisplays() {
@@ -339,8 +449,12 @@ function createWindow() {
     onContents: contents => appearanceStyles.watch(contents),
     showdex: () => showdexBundle.installed && settings.get('showdexEnabled') ? { distDir: showdex.distDir } : null,
     battleCss: () => (launcherBattles() ? BATTLE_CSS : ''),
-    script: () => battleResizeScript(settings.get('battleWidth')),
-    onConsole: text => saveBattleWidth(text, 'practice'),
+    script: () => battleResizeScript(settings.get('battleWidth')) + ';\n' + practiceDockScript(),
+    onConsole: text => { saveBattleWidth(text, 'practice'); chatFromPractice(text); },
+    onPlace: () => {
+      if (!practiceView?.view) practiceSlot = null;
+      placeClient();
+    },
     background: background(), onFailure: token => practice?.clientFailed(token) });
   practice.on('ready', connection => {
     logger.write('practice-ready');
@@ -622,8 +736,9 @@ ipcMain.on('client:show', (event, value) => {
   const bounds = toBounds(value);
   if (!bounds) return;
   const view = ensureClient();
-  view.setBounds(bounds);
-  view.setVisible(true);
+  clientHost = bounds;
+  chatPopup = false;
+  placeClient();
   if (cycleFocus) {
     cycleFocus = false;
     view.webContents.focus();
@@ -636,7 +751,6 @@ ipcMain.handle('review:show', (event, bounds) => {
   if (replayReview.status().noteId === id) return replayReview.show(bounds);
   const note = replays.get(id);
   if (!note) return { ok: false, error: 'This saved replay note is unavailable.' };
-  hideClient();
   return replayReview.open(note, bounds);
 });
 
@@ -654,6 +768,15 @@ ipcMain.handle('review:reload', (event) => {
 
 ipcMain.on('client:hide', (event) => {
   if (isLauncherFrame(event)) hideClient();
+});
+
+// A launcher page's chat column, and the page area beside it that a client popup may use.
+ipcMain.on('chat:dock', (event, value) => {
+  if (!isLauncherFrame(event)) return;
+  const dock = toBounds(value?.dock);
+  const area = toBounds(value?.area);
+  chatColumn = dock && area ? { dock, area } : null;
+  placeClient();
 });
 
 ipcMain.handle('client:reload', async (event) => {
@@ -693,6 +816,11 @@ ipcMain.handle('showdown:session', async (event) => {
   if (!isLauncherFrame(event)) return { ready: false, rooms: [] };
   const state = await bridge.session();
   announce(messageAlerts.observe(state));
+  const shell = Boolean(state.ready && state.shell);
+  if (shell !== clientShell) {
+    clientShell = shell;
+    refreshDock();
+  }
   return state;
 });
 
@@ -938,6 +1066,7 @@ ipcMain.handle('settings:set', (event, key, value) => {
     nativeTheme.themeSource = settings.get('theme');
     if (Object.hasOwn(appearanceOptions.defaults, key)) { appearanceStyles.refresh(); refreshBackgrounds(); }
     if (key === 'battleStyle') applyBattleStyle();
+    if (key.startsWith('chatDock')) refreshDock();
     return { ok: true, settings: settings.snapshot() };
   } catch {
     logger.write('settings-save-failed');
@@ -990,6 +1119,9 @@ ipcMain.handle('settings:sign-out', async (event) => {
       const next = ensureClient();
       next.setBounds(bounds);
       next.setVisible(visible);
+      dockKey = '';
+      clientShell = false;
+      clientClear = false;
     }
     return { ok: true };
   } catch {
@@ -1013,6 +1145,7 @@ ipcMain.handle('settings:reset', async (event) => {
     settings.reset();
     appearanceStyles.refresh();
     refreshBackgrounds();
+    refreshDock();
     fs.rmSync(path.join(app.getPath('userData'), 'replays.json'), { force: true });
     replayImports.reset();
     fs.rmSync(path.join(app.getPath('userData'), 'window-state.json'), { force: true });
@@ -1044,7 +1177,7 @@ ipcMain.handle('settings:set-theme', (event, value) => {
 
 function refreshBackgrounds() {
   if (win) win.setBackgroundColor(background());
-  if (client) client.setBackgroundColor(background());
+  if (client) client.setBackgroundColor(clientClear ? '#00000000' : background());
   replayReview?.backgroundChanged(background());
   if (practiceView) {
     practiceView.background = background();

@@ -178,6 +178,13 @@ test('session reads connection state and sanitizes room data', async () => {
   assert.equal(document.shell(), true);
   await new ShowdownBridge(() => contents).session();
   assert.equal(layouts, 1);
+  assert.equal(state.docked, '', 'no chat dock installed');
+
+  // The chat dock's room is reported so the launcher can leave it out of the tab strip.
+  const docked = fakeContents((code) => vm.runInNewContext(code, {
+    window: { app, document, __sdChatDock: { room: () => 'lobby' } }, app, document,
+  }));
+  assert.equal((await new ShowdownBridge(() => docked).session()).docked, 'lobby');
 
   contents.executeJavaScript = async () => ({ rooms: [null, { id: 'bad/room' }, { id: 'battle-1', players: ['p'.repeat(100), 44], title: 'x'.repeat(100) }], current: 'bad/room', search: { formats: ['ok', 'bad/id'] }, popups: -1 });
   const cleaned = await new ShowdownBridge(() => contents).session();
@@ -188,6 +195,8 @@ test('session reads connection state and sanitizes room data', async () => {
   assert.deepEqual(cleaned.search.formats, ['ok']);
   assert.deepEqual([cleaned.rooms[0].kind, cleaned.rooms[0].turn, cleaned.rooms[0].formatId, cleaned.named], ['other', null, '', false]);
   assert.equal(cleaned.popups, 0);
+  contents.executeJavaScript = async () => ({ rooms: [], docked: 'bad/room' });
+  assert.equal((await new ShowdownBridge(() => contents).session()).docked, '');
 });
 
 test('the menu tab is set through show-menu, reported by the session and validated', async () => {

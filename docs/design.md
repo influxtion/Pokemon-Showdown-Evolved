@@ -45,6 +45,7 @@ A browser tab gives Showdown no stable home for tools, and offers no safe way to
 - **Format picker:** the client's own picker shown as a centered modal.
 - **Team workspace:** a vertical Pokémon roster, an editor with a larger sprite and inline details/training forms, and a persistent selection panel for Pokémon, items, abilities and moves. Team overview retains text import/export and explicit sharing actions.
 - **Friends:** presence refreshed at most every 30 s.
+- **Chat dock:** one chat room (Lobby to start with, any joined chat room after) stays on screen on every page, in a column on the right that the page makes room for. In a battle that needs the width, it moves under the battle log. Popups opened from it widen over the page, which shows dimmed behind them.
 
 ### Showdex
 - `npm run build:showdex` builds Showdex 1.4.2 at a pinned revision and verifies every asset against a SHA-256 manifest.
@@ -103,7 +104,7 @@ Reviews a finished game turn by turn and shows where the player's choices differ
 - Practice and online games stay loaded side by side; the online account is never used.
 
 ### Settings
-- Appearance, Home layout, Battle screen (launcher style or Showdown's original; applies at once, even mid-battle), start page, close protection for battles and searches, client reload, open logs. Where Foul Play runs (cloud or this computer) is chosen on the Bots page.
+- Appearance, Home layout, Battle screen (launcher style or Showdown's original; applies at once, even mid-battle), the chat dock (on or off, and its width), start page, close protection for battles and searches, client reload, open logs. Where Foul Play runs (cloud or this computer) is chosen on the Bots page.
 - **Sign out** clears the Showdown partition, local teams included. **Reset launcher** clears settings and replay notes but keeps the session. Both confirm first.
 - Window size, position and maximized state are remembered.
 
@@ -271,14 +272,32 @@ Verification: `npm run test:teambuilder:live` uses a disposable guest profile ag
 - **Installation:** the app carries an inert, pinned payload plus its AGPL license and corresponding source archive. `ShowdexInstaller` copies into a staging directory under the profile, verifies runtime assets against the shipped manifest, and promotes the copy into `showdex/1.4.2`. Failed installs preserve an existing copy and leave a retry available. No terminal, external installer or download is needed. Installed files include the license, source record and source archive.
 - **Enabling:** explicit installation enables Showdex and injects it into the existing client without reloading a battle. Later toggle changes retain the explicit client reload flow. Status reads Loaded only after Showdex has rendered; installation success alone does not claim it loaded. A failure leaves normal play intact. Existing developer opt-ins can still use the verified source-checkout bundle.
 - **Look:** its chrome follows Appearance; calculator behavior and game colors stay upstream. It is excluded from packages until its distribution licensing is decided.
-- **Battle dock:** `app/showdex-dock.js` arranges the existing Calcdex root to the right of chat: battlefield, chat, calculator. The battle's Showdex button hides/reopens it; selecting a Calcdex tab opens its matching battle. Both native panel and overlay modes are supported without changing the pinned bundle or saved Showdex preferences. Below 1250px of client width, chat moves below the battle controls in a scrolling column while the calculator stays visible on the right. The field scales to fit. Closing or switching battles removes the active dock; the online shell fail-safe restores native placement.
-- **Bot battles:** installed/enabled Showdex is loaded into each new isolated practice session, with the same dock (battle, log, calculator). The scheme handler is registered before creating its renderer; only hash-verified assets and read-only Gen 9 Random Battle/OU preset and usage JSON endpoints are added to its request allowlist. No login/account requests or arbitrary external fetches are allowed. The practice CSP explicitly permits the Showdex scheme and metadata host; it is not bypassed. A battle received before Showdex finishes booting is initialized from its existing state without replaying turns. Changes to the global Showdex toggle apply on the next bot session. Optional asset setup failure leaves the battle playable.
-- **Dock verification:** `npm run test:showdex:dock` loads the real client and Showdex in an isolated guest profile with synthetic received battle logs. It checks both themes, three window sizes, hide/show, tab navigation, native overlay mode, battle HP synchronization and cleanup. Outbound sends are intercepted. This is integration coverage, not a signed-in public battle test.
+- **Battle dock:** `app/showdex-dock.js` puts the existing Calcdex root in the battle's right-hand column, in place of the battle log. Two tabs above that column, **Battle log** and **Showdex**, switch between the log (with chat) and the calculator, so the field and the controls keep their full size at every window width; the last choice applies to every battle. Selecting a Calcdex tab opens its matching battle with the calculator shown. Both native panel and overlay modes are supported without changing the pinned bundle or saved Showdex preferences. Closing or switching battles removes the active dock; the online shell fail-safe restores native placement.
+- **Bot battles:** installed/enabled Showdex is loaded into each new isolated practice session, with the same Battle log and Showdex tabs. The scheme handler is registered before creating its renderer; only hash-verified assets and read-only Gen 9 Random Battle/OU preset and usage JSON endpoints are added to its request allowlist. No login/account requests or arbitrary external fetches are allowed. The practice CSP explicitly permits the Showdex scheme and metadata host; it is not bypassed. A battle received before Showdex finishes booting is initialized from its existing state without replaying turns. Changes to the global Showdex toggle apply on the next bot session. Optional asset setup failure leaves the battle playable.
+- **Dock verification:** `npm run test:showdex:dock` loads the real client and Showdex in an isolated guest profile with synthetic received battle logs. It checks both themes, three window sizes, the Battle log and Showdex tabs, tab navigation, native overlay mode, battle HP synchronization and cleanup. Outbound sends are intercepted. This is integration coverage, not a signed-in public battle test.
 - **Bot verification:** `npm run test:practice:showdex` installs the real pinned Showdex bundle and starts a real Foul Play battle through the simulator and a loopback instance of the inference API. It asserts nonzero calculated damage ranges, column order, move/switch/Tera handling, both themes/window sizes, rematches, and session cleanup. No public ladder battle or account is used.
+
+### Chat dock
+
+One chat room stays on screen while the player moves between pages, battles and tools, without covering any of them.
+
+- **Where it sits:** a column on the right of every page, below the tab strip and top bar (`renderer/chat-dock.js` reserves it in each page's `<head>` at the last width, so it does not jump). The page lays out in the remaining width.
+- **Whose view it is:** the one Showdown client view, which holds the connection, so the docked room is the client's own room with its native message box, user list and commands. Main (`placeClient` in `app/main.js`) moves the view to wherever the chat belongs, and `app/chat-dock.js`, run in the page, plays its part:
+  - *Showdown page:* the view spans the page and the column. The current room fills the left, the docked room the column.
+  - *Launcher pages:* the view is the column and shows only the docked room.
+  - *Battles:* when the battle's field column, a 300px log and the chat column do not fit side by side (`BATTLE_MIN`, 1008px beside the chat), the chat stacks under the battle log, which gives up the bottom of its column. A practice battle is a separate view; it leaves the same column or stack free, reports where on its console, and the client view is laid over that space, above the practice view.
+- **Picking the room:** the column's header lists the joined chat rooms; the choice is saved as `chatDockRoom`. A room not yet joined is joined in the background once per client load as soon as the client has a name; a room the player leaves is not rejoined, and the header offers **Join**. The docked room has no tab and is skipped by Ctrl+Tab and Ctrl+1–9; if the client focuses it, the page goes back to the room shown before.
+- **Popups:** a user card or other client popup opened from the column would not fit in it. While one is open, the view widens over the page, see-through (`setBackgroundColor('#00000000')`), and dims the page behind it; the chat stays where it was. Popups placed for the narrow view move with it. The view shrinks back when the last popup closes.
+- **Folding:** the arrow in the column's header folds it to a 40px strip (`chatDockFolded`, kept across restarts); the page takes the width back, and battles never stack while it is folded. The strip's button opens it again and shows a dot when the room has new messages.
+- **Scrolling:** only the message list scrolls, and only up and down. Room banners and images wider than the column are clipped or scaled down.
+- **Modal dialogs:** launcher dialogs (the first-launch welcome, replay import) are centred on the whole window, under any view, so the chat steps aside while one is open.
+- **Fail-safe:** docking waits for the launcher shell in the client (`sd-launcher-shell`); every rule is scoped to it, so if the shell is withdrawn the client's own layout returns. Until then the column shows "Connecting to chat…".
+- **Security:** console messages from the client and practice pages are parsed against fixed patterns (`chatMessage`): a rectangle of bounded integers clamped to the practice view, a popup flag, or a room ID that is not a battle or page. Page options travel as JSON. No new privileged API reaches the remote pages.
+- **Settings:** `chatDock` (on by default), `chatDockWidth` (280–480; Settings offers 280, 320 and 400), `chatDockRoom` (Lobby), `chatDockFolded` (off).
 
 ### Settings
 
-- **Options:** Appearance (system, light, dark), Home layout (Classic, Revamped), Battle screen (Launcher style, Showdown's original), start page, close protection for battles and searches, explicit client reload, open logs.
+- **Options:** Appearance (system, light, dark), Home layout (Classic, Revamped), Battle screen (Launcher style, Showdown's original), chat dock (on by default; Narrow, Standard or Wide), start page, close protection for battles and searches, explicit client reload, open logs.
 - **Sign out** clears the Showdown partition, including local teams (export them first). **Reset launcher** clears settings, preferences and replay notes but keeps the Showdown session. Both confirm first.
 - **Window:** size, position and maximized state are remembered. A saved window is repositioned if its monitor is gone.
 
@@ -298,6 +317,7 @@ Verification: `npm run test:teambuilder:live` uses a disposable guest profile ag
 | D8 | Practice on a private simulator with loopback enforced twice | Bot plays on the public server | Automated play on real accounts is impossible by construction ([bots.md §3.4](bots.md#34-network-confinement)) |
 | D9 | Presets are thread counts, not offered on the page | Named difficulty levels; a Computation picker | That is all they change; strength is not measured, and the server caps them anyway |
 | D10 | Every third-party input pinned by revision or hash | Track upstream | Reproducible builds and a recorded license position per component |
+| D11 | Chat dock: the launcher places the one client view and lays out the docked room itself | Showdown's own two-panel layout; a second client for chat | The two-panel layout fights single-room mode, the battle resize handle and the Showdex dock, and cannot sit beside launcher pages; a second connection would join rooms twice |
 
 Bot-internal decisions (thread pools, rejected-choice handling, pooling) are recorded in [bots.md](bots.md).
 

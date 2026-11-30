@@ -1,15 +1,18 @@
 'use strict';
 
-// Keeps the native client view aligned with .client-view as the window or banner changes.
+// Keeps the native client view aligned with .client-view as the window or banner changes. The
+// view also spans the chat column; the client puts the docked chat room there (app/chat-dock.js).
 const area = document.querySelector('.client-view');
 
 function syncClient() {
   const r = area.getBoundingClientRect();
-  window.desktop.showClient({ x: r.left, y: r.top, width: r.width, height: r.height });
+  const box = { x: r.left, y: r.top, width: r.width, height: r.height };
+  window.desktop.showClient(window.ChatDock ? window.ChatDock.extend(box) : box);
 }
 
 new ResizeObserver(syncClient).observe(area);
 window.addEventListener('resize', syncClient);
+document.addEventListener('chat-dock-change', syncClient);
 
 const connectionBanner = document.getElementById('connection-banner');
 const connectionMessage = document.getElementById('connection-message');

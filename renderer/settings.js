@@ -7,6 +7,8 @@ const controls = {
   startPage: document.getElementById('start-page'),
   confirmOnClose: document.getElementById('confirm-on-close'),
   notifyMessages: document.getElementById('notify-messages'),
+  chatDock: document.getElementById('chat-dock'),
+  chatDockWidth: document.getElementById('chat-dock-width'),
 };
 const status = document.getElementById('settings-status');
 let saved = null;
@@ -57,11 +59,20 @@ function show(values) {
   controls.startPage.value = values.startPage;
   controls.confirmOnClose.checked = values.confirmOnClose;
   controls.notifyMessages.checked = values.notifyMessages;
+  controls.chatDock.checked = values.chatDock;
+  // A width saved outside these choices still shows; it is kept until another is picked.
+  if (![...controls.chatDockWidth.options].some((option) => option.value === String(values.chatDockWidth))) {
+    controls.chatDockWidth.add(new Option(`${values.chatDockWidth} px`, String(values.chatDockWidth)));
+  }
+  controls.chatDockWidth.value = String(values.chatDockWidth);
+  controls.chatDockWidth.disabled = !values.chatDock;
+  window.ChatDock?.apply(values);
   for (const key of Object.keys(homeLabels)) controls[key].value = String(values[key]);
 }
 
 function disableSettings(disabled) {
   for (const control of Object.values(controls)) control.disabled = disabled;
+  if (!disabled && saved) controls.chatDockWidth.disabled = !saved.chatDock;
 }
 
 async function load() {
@@ -101,6 +112,9 @@ controls.battleStyle.addEventListener('change', () => save('battleStyle', contro
 controls.startPage.addEventListener('change', () => save('startPage', controls.startPage.value));
 controls.confirmOnClose.addEventListener('change', () => save('confirmOnClose', controls.confirmOnClose.checked));
 controls.notifyMessages.addEventListener('change', () => save('notifyMessages', controls.notifyMessages.checked));
+// The docked room leaves or rejoins the tab strip; read the session now rather than at the next poll.
+controls.chatDock.addEventListener('change', () => save('chatDock', controls.chatDock.checked).then(() => window.showdownNav?.pollNow()));
+controls.chatDockWidth.addEventListener('change', () => save('chatDockWidth', Number(controls.chatDockWidth.value)));
 
 async function runAction(buttonId, method, success) {
   const button = document.getElementById(buttonId);
