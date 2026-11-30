@@ -85,8 +85,10 @@ app.whenReady().then(async () => {
   assert.deepEqual(await menuView(), { form: true, ladder: true, watch: true, teambuilder: false, finduser: false, friends: false, resources: false, chat: false });
   assert.equal(await js("document.querySelector('.mainmenu button[name=format]').offsetParent.className"), 'mainmenuwrapper', 'team picker still finds the main menu');
 
-  // Rooms appear in the rail and can be switched and closed from it.
-  assert.equal(await page("window.desktop.showdown('join', { room: 'lobby' })"), true);
+  // Rooms appear in the rail and can be switched and closed from it. Lobby is the chat dock's
+  // room (on by default): it stays beside every page and has no tab, so Help plays the chat room.
+  await until(() => js("Boolean(app.rooms.lobby && app.rooms.lobby.el.classList.contains('sd-chat-docked'))"), 'Lobby docked', 30000);
+  assert.equal(await page("window.desktop.showdown('join', { room: 'help' })"), true);
   assert.equal(await page("window.desktop.showdown('join', { room: 'battles' })"), true);
   const href = await until(() => js(`(() => { const a = document.querySelector('a.blocklink[href^="/battle-"]'); return a ? a.getAttribute('href') : null; })()`), 'a public battle to spectate', 30000);
   const battleId = href.slice(1);
@@ -99,12 +101,18 @@ app.whenReady().then(async () => {
   }, 'battle format and turn arrive', 30000);
   assert.equal(battle.kind, 'battle');
   assert.ok(battle.formatId && Number.isInteger(battle.turn), 'battle format and turn readable');
-  assert.equal(await js('Object.keys(app.rooms).filter((id) => app.rooms[id].el && app.rooms[id].el.getClientRects().length).length'), 1, 'one room at a time');
+  // The chat dock's room (on by default) stays beside the current room; it is not a second page.
+  assert.equal(await js(`(() => {
+    const docked = window.__sdChatDock ? window.__sdChatDock.room() : '';
+    return Object.keys(app.rooms).filter((id) => id !== docked && app.rooms[id].el && app.rooms[id].el.getClientRects().length).length;
+  })()`), 1, 'one room at a time');
   assert.equal(await roomTop(), 0);
 
-  assert.equal(await clickRow('Lobby', '.nav-room-main'), true);
-  await until(async () => (await js('app.curRoom.id')) === 'lobby', 'rail click focuses Lobby');
-  await until(async () => (await page("document.getElementById('room-title').textContent")) === 'Lobby', 'top bar names Lobby');
+  assert.equal((await rail()).some((row) => row.title === 'Lobby'), false, 'the docked room has no tab');
+  await until(async () => (await rail()).some((row) => row.title === 'Help'), 'Help tab', 30000);
+  assert.equal(await clickRow('Help', '.nav-room-main'), true);
+  await until(async () => (await js('app.curRoom.id')) === 'help', 'rail click focuses Help');
+  await until(async () => (await page("document.getElementById('room-title').textContent")) === 'Help', 'top bar names Help');
 
   // Popups that used to hang off the hidden user bar.
   for (const action of ['sounds', 'options']) {
@@ -138,7 +146,7 @@ app.whenReady().then(async () => {
   }, 100);
   try {
     await until(() => js('window.__sdCloseFrames.length > 1'), 'paint observer running', 10000);
-    for (const [title, next] of [['Lobby', 'battles'], ['Battles', battleId]]) {
+    for (const [title, next] of [['Help', 'battles'], ['Battles', battleId]]) {
       assert.equal(await clickRow(title, '.nav-close'), true);
       await until(async () => !(await rail()).some((row) => row.title === title), `${title} closed`);
       assert.equal(await js('app.curRoom.id'), next, 'right neighbor selected');
@@ -162,7 +170,7 @@ app.whenReady().then(async () => {
   await until(() => page("document.querySelector('[data-tab-id=community]')?.getAttribute('aria-current') === 'page'"), 'Community close transition settled');
   await page("document.querySelector('[data-tab-id=community] .nav-close').click(); 0");
   await until(() => page("location.pathname.endsWith('index.html')"), 'Home after the last closable tab closes');
-  assert.deepEqual(await js("Object.keys(app.rooms).filter((id) => id && id !== 'rooms')"), []);
+  assert.deepEqual(await js("Object.keys(app.rooms).filter((id) => id && id !== 'rooms' && id !== 'lobby')"), [], 'only the docked Lobby stays joined');
   assert.equal(await js('app.popups.length'), 0);
 
   // Team text import/export and local persistence in this disposable guest profile.
