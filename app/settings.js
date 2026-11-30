@@ -17,10 +17,13 @@ const HOME_LAYOUTS = new Set(['classic', 'modern']);
 const BATTLE_STYLES = new Set(['launcher', 'showdown']);
 // How wide the battle column is, set by dragging the handle beside the log.
 const { validWidth } = require('./battle-resize');
+// The chat dock: on or off, the room it shows and its width (app/chat-dock.js).
+const dock = require('./chat-dock');
 const homeAppearance = require('../renderer/home-appearance-options');
 const DEFAULTS = Object.freeze({
   theme: 'system', startPage: 'home', confirmOnClose: true, showdexEnabled: false, showdexPrompted: false, notifyMessages: true, homeLayout: null,
   battleStyle: 'launcher', practiceEngine: 'cloud', metamonEngine: 'cloud', battleWidth: 640,
+  chatDock: true, chatDockRoom: dock.DEFAULT_ROOM, chatDockWidth: dock.DEFAULT_WIDTH,
   ...homeAppearance.defaults,
 });
 const KEYS = new Set(Object.keys(DEFAULTS));
@@ -34,6 +37,9 @@ function valid(key, value) {
   if (key === 'battleStyle') return BATTLE_STYLES.has(value);
   if (key === 'practiceEngine' || key === 'metamonEngine') return PRACTICE_ENGINES.has(value);
   if (key === 'battleWidth') return validWidth(value);
+  if (key === 'chatDockRoom') return dock.validRoom(value);
+  if (key === 'chatDockWidth') return dock.validWidth(value);
+  if (key === 'chatDock') return typeof value === 'boolean';
   if (key === 'confirmOnClose') return typeof value === 'boolean';
   if (key === 'showdexPrompted') return typeof value === 'boolean';
   if (key === 'showdexEnabled') return typeof value === 'boolean';

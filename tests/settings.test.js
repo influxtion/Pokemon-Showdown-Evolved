@@ -45,8 +45,17 @@ test('defaults, validation and all settings persist across restarts', (t) => {
   assert.equal(settings.set('practiceEngine', 'local'), true);
   for (const bad of [639, 2001, 900.5, NaN, '900', null]) assert.equal(settings.set('battleWidth', bad), false, String(bad));
   assert.equal(settings.set('battleWidth', 900), true);
+  for (const bad of ['', 'Lobby', 'battle-gen9ou-1', 'view-friends', 'teambuilder', 'a'.repeat(81), null]) {
+    assert.equal(settings.set('chatDockRoom', bad), false, String(bad));
+  }
+  assert.equal(settings.set('chatDockRoom', 'help'), true);
+  for (const bad of [279, 481, 320.5, '320', null]) assert.equal(settings.set('chatDockWidth', bad), false, String(bad));
+  assert.equal(settings.set('chatDockWidth', 360), true);
+  assert.equal(settings.set('chatDock', 'false'), false);
+  assert.equal(settings.set('chatDock', false), true);
   const expected = { ...DEFAULTS, theme: 'dark', startPage: 'replays', confirmOnClose: false, showdexEnabled: true, notifyMessages: true, homeLayout: 'classic',
-    battleStyle: 'showdown', practiceEngine: 'local', battleWidth: 900, showdexPrompted: false };
+    battleStyle: 'showdown', practiceEngine: 'local', battleWidth: 900, showdexPrompted: false,
+    chatDock: false, chatDockRoom: 'help', chatDockWidth: 360 };
   assert.deepEqual(new Settings(dir).snapshot(), expected);
   assert.deepEqual(disk(dir), expected);
   const snapshot = settings.snapshot();
