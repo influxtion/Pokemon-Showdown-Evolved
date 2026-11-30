@@ -53,9 +53,11 @@ test('defaults, validation and all settings persist across restarts', (t) => {
   assert.equal(settings.set('chatDockWidth', 360), true);
   assert.equal(settings.set('chatDock', 'false'), false);
   assert.equal(settings.set('chatDock', false), true);
+  assert.equal(settings.set('chatDockFolded', 1), false);
+  assert.equal(settings.set('chatDockFolded', true), true);
   const expected = { ...DEFAULTS, theme: 'dark', startPage: 'replays', confirmOnClose: false, showdexEnabled: true, notifyMessages: true, homeLayout: 'classic',
     battleStyle: 'showdown', practiceEngine: 'local', battleWidth: 900, showdexPrompted: false,
-    chatDock: false, chatDockRoom: 'help', chatDockWidth: 360 };
+    chatDock: false, chatDockRoom: 'help', chatDockWidth: 360, chatDockFolded: true };
   assert.deepEqual(new Settings(dir).snapshot(), expected);
   assert.deepEqual(disk(dir), expected);
   const snapshot = settings.snapshot();

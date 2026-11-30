@@ -25,6 +25,8 @@ const MIN_WIDTH = 280;
 const MAX_WIDTH = 480;
 const DEFAULT_WIDTH = 320;
 const DEFAULT_ROOM = 'lobby';
+// Folded, the column is a strip this wide with a button that opens it again.
+const FOLDED_WIDTH = 40;
 // A battle's field column (640px), its 300px log and their margins (app/battle-resize.js). With
 // less than this beside the chat column, the chat stacks under the battle log instead.
 const BATTLE_MIN = 24 + 640 + 20 + 300 + 24;
@@ -50,6 +52,7 @@ function validRect(rect) {
 //   sd-chat-slot:<x>,<y>,<width>,<height> | sd-chat-slot:none   space a battle view left free
 //   sd-chat-popup:1 | sd-chat-popup:0                              a client popup opened or closed
 //   sd-chat-room:<room id>                                         the room picked in the header
+//   sd-chat-fold:1 | sd-chat-fold:0                                the column folded or opened
 function chatMessage(text) {
   if (typeof text !== 'string' || text.length > 120) return null;
   if (text === 'sd-chat-slot:none') return { type: 'slot', rect: null };
@@ -61,6 +64,8 @@ function chatMessage(text) {
   }
   match = /^sd-chat-popup:([01])$/.exec(text);
   if (match) return { type: 'popup', open: match[1] === '1' };
+  match = /^sd-chat-fold:([01])$/.exec(text);
+  if (match) return { type: 'fold', folded: match[1] === '1' };
   match = /^sd-chat-room:(.+)$/.exec(text);
   if (match && validRoom(match[1])) return { type: 'room', room: match[1] };
   return null;
@@ -69,12 +74,14 @@ function chatMessage(text) {
 // The options installChatDock takes, checked; anything invalid falls back to off or defaults.
 // `at` is where the chat stays in a view widened for a popup ('only'); without it the chat fills
 // the view.
-function dockOptions({ mode, width, room, at } = {}) {
+function dockOptions({ mode, width, room, at, folded } = {}) {
   const options = {
     mode: MODES.includes(mode) ? mode : 'off',
     width: validWidth(width) ? width : DEFAULT_WIDTH,
     room: validRoom(room) ? room : DEFAULT_ROOM,
     battleMin: BATTLE_MIN,
+    folded: folded === true,
+    foldedWidth: FOLDED_WIDTH,
   };
   if (options.mode === 'only' && validRect(at)) options.at = { x: at.x, y: at.y, width: at.width, height: at.height };
   return options;
@@ -101,6 +108,8 @@ function installChatDock(options) {
   let slotKey = '';
   let popupOpen = null;
   let corner = null;
+  let strip = null;
+  let seen = 0;
   // Rooms joined for the dock once this page load; a room the player leaves is not rejoined.
   const joining = new Set();
 
@@ -146,6 +155,13 @@ function installChatDock(options) {
       headKey = '';
       layout();
     });
+    const fold = document.createElement('button');
+    fold.type = 'button';
+    fold.className = 'sd-chat-fold';
+    fold.title = 'Hide the chat';
+    fold.setAttribute('aria-label', 'Hide the chat');
+    fold.textContent = '\u203A';
+    fold.addEventListener('click', () => setFolded(true));
     const join = document.createElement('button');
     join.type = 'button';
     join.className = 'sd-chat-join';
@@ -154,9 +170,41 @@ function installChatDock(options) {
     join.addEventListener('click', () => {
       if (window.app && typeof app.joinRoom === 'function') app.joinRoom(opts.room);
     });
-    node.append(label, select, join);
+    node.append(label, select, join, fold);
     document.body.append(node);
     return node;
+  }
+
+  // The folded column: a strip with one button, marked when the room has new messages.
+  function makeStrip() {
+    const node = document.createElement('button');
+    node.type = 'button';
+    node.className = 'sd-chat-strip';
+    node.title = 'Show the chat';
+    node.setAttribute('aria-label', 'Show the chat');
+    const arrow = document.createElement('span');
+    arrow.className = 'sd-chat-strip-arrow';
+    arrow.textContent = '\u2039';
+    const label = document.createElement('span');
+    label.className = 'sd-chat-strip-label';
+    label.textContent = 'Chat';
+    const dot = document.createElement('span');
+    dot.className = 'sd-chat-strip-dot';
+    dot.hidden = true;
+    node.append(arrow, label, dot);
+    node.addEventListener('click', () => setFolded(false));
+    document.body.append(node);
+    return node;
+  }
+
+  const messages = () => (docked ? docked.el.querySelectorAll('.chat-log .chat').length : 0);
+
+  function setFolded(folded) {
+    if (opts.folded === folded) return;
+    opts = Object.assign({}, opts, { folded });
+    seen = messages();
+    console.info('sd-chat-fold:' + (folded ? 1 : 0));
+    layout();
   }
 
   function makeBackdrop() {
@@ -229,13 +277,16 @@ function installChatDock(options) {
     const height = innerHeight;
     let arrangement = 'off';
     let battle = null;
+    // Folded, the column is a narrow strip beside every room, battles included.
+    const column = opts.folded ? opts.foldedWidth : opts.width;
     if (mode === 'only') arrangement = 'only';
     else if (mode === 'host' || mode === 'reserve') {
       battle = battleRoom();
-      arrangement = battle && width - opts.width < opts.battleMin ? 'stack' : 'side';
+      arrangement = battle && !opts.folded && width - column < opts.battleMin ? 'stack' : 'side';
     }
     // Classes first: the stack is measured with the log already moved up.
-    root.style.setProperty('--sd-chat-w', opts.width + 'px');
+    root.style.setProperty('--sd-chat-w', column + 'px');
+    root.classList.toggle('sd-chat-folded', mode !== 'off' && opts.folded);
     root.classList.toggle('sd-chat-side', arrangement === 'side');
     root.classList.toggle('sd-chat-stack', arrangement === 'stack');
     root.classList.toggle('sd-chat-only', arrangement === 'only');
@@ -246,7 +297,7 @@ function installChatDock(options) {
       root.classList.remove('sd-chat-stack');
       root.classList.add('sd-chat-side');
     }
-    if (arrangement === 'side') slot = { x: width - opts.width, y: 0, width: opts.width, height };
+    if (arrangement === 'side') slot = { x: width - column, y: 0, width: column, height };
     if (arrangement === 'only') {
       const at = opts.at;
       slot = at ? {
@@ -258,7 +309,7 @@ function installChatDock(options) {
     root.classList.toggle('sd-chat-wide', arrangement === 'only' && Boolean(opts.at));
 
     // Showdown and the other scripts lay rooms out on resize; tell them the room width changed.
-    const shape = JSON.stringify([arrangement, opts.width, width, height]);
+    const shape = JSON.stringify([arrangement, column, width, height]);
     if (shape !== shapeKey) {
       shapeKey = shape;
       queueMicrotask(() => dispatchEvent(new Event('resize')));
@@ -288,11 +339,16 @@ function installChatDock(options) {
     }
     if (!hosting || !slot) {
       if (head) head.hidden = true;
+      if (strip) strip.hidden = true;
       if (backdrop) backdrop.hidden = true;
       return;
     }
     renderHead();
-    head.hidden = false;
+    head.hidden = opts.folded;
+    if (!strip) strip = makeStrip();
+    strip.hidden = !opts.folded;
+    if (opts.folded) strip.querySelector('.sd-chat-strip-dot').hidden = messages() <= seen;
+    else seen = messages();
     root.style.setProperty('--sd-slot-x', slot.x + 'px');
     root.style.setProperty('--sd-slot-y', slot.y + 'px');
     root.style.setProperty('--sd-slot-w', slot.width + 'px');
@@ -345,6 +401,6 @@ function chatDockScript(options) {
 }
 
 module.exports = {
-  MIN_WIDTH, MAX_WIDTH, DEFAULT_WIDTH, DEFAULT_ROOM, BATTLE_MIN,
+  MIN_WIDTH, MAX_WIDTH, DEFAULT_WIDTH, DEFAULT_ROOM, BATTLE_MIN, FOLDED_WIDTH,
   validWidth, validRoom, validRect, chatMessage, dockOptions, chatDockScript, installChatDock,
 };

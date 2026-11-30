@@ -24,15 +24,19 @@ test('console messages are parsed strictly', () => {
   assert.deepEqual(dock.chatMessage('sd-chat-popup:1'), { type: 'popup', open: true });
   assert.deepEqual(dock.chatMessage('sd-chat-popup:0'), { type: 'popup', open: false });
   assert.deepEqual(dock.chatMessage('sd-chat-room:help'), { type: 'room', room: 'help' });
+  assert.deepEqual(dock.chatMessage('sd-chat-fold:1'), { type: 'fold', folded: true });
+  assert.deepEqual(dock.chatMessage('sd-chat-fold:0'), { type: 'fold', folded: false });
   for (const text of ['sd-chat-slot:0,0,0,10', 'sd-chat-slot:-1,0,10,10', 'sd-chat-slot:1,2,3', 'sd-chat-slot:1,2,3,999999',
-    'sd-chat-popup:2', 'sd-chat-room:battle-gen9ou-1', 'sd-chat-room:Lobby', 'sd-chat-room:', 'sd-battle-width:700',
+    'sd-chat-popup:2', 'sd-chat-fold:yes', 'sd-chat-room:battle-gen9ou-1', 'sd-chat-room:Lobby', 'sd-chat-room:', 'sd-battle-width:700',
     ` sd-chat-popup:1`, `sd-chat-room:${'a'.repeat(200)}`, null, {}]) assert.equal(dock.chatMessage(text), null, String(text));
 });
 
 test('options fall back to off and defaults', () => {
-  assert.deepEqual(dock.dockOptions({ mode: 'host', width: 360, room: 'help' }), { mode: 'host', width: 360, room: 'help', battleMin: 1008 });
-  assert.deepEqual(dock.dockOptions({ mode: 'everywhere', width: 9000, room: 'battle-x' }), { mode: 'off', width: 320, room: 'lobby', battleMin: 1008 });
-  assert.deepEqual(dock.dockOptions(), { mode: 'off', width: 320, room: 'lobby', battleMin: 1008 });
+  assert.deepEqual(dock.dockOptions({ mode: 'host', width: 360, room: 'help' }), { mode: 'host', width: 360, room: 'help', battleMin: 1008, folded: false, foldedWidth: 40 });
+  assert.deepEqual(dock.dockOptions({ mode: 'everywhere', width: 9000, room: 'battle-x' }), { mode: 'off', width: 320, room: 'lobby', battleMin: 1008, folded: false, foldedWidth: 40 });
+  assert.equal(dock.dockOptions({ mode: 'host', folded: 'yes' }).folded, false);
+  assert.equal(dock.dockOptions({ mode: 'host', folded: true }).folded, true);
+  assert.deepEqual(dock.dockOptions(), { mode: 'off', width: 320, room: 'lobby', battleMin: 1008, folded: false, foldedWidth: 40 });
 });
 
 test('the page script is self-contained and carries only checked options', () => {
@@ -45,5 +49,5 @@ test('the page script is self-contained and carries only checked options', () =>
   let updated = null;
   const context = { window: { __sdChatDock: { set(value) { updated = value; } } } };
   assert.equal(vm.runInNewContext(code, context), true);
-  assert.deepEqual(JSON.parse(JSON.stringify(updated)), { mode: 'only', width: 300, room: 'lobby', battleMin: 1008 });
+  assert.deepEqual(JSON.parse(JSON.stringify(updated)), { mode: 'only', width: 300, room: 'lobby', battleMin: 1008, folded: false, foldedWidth: 40 });
 });

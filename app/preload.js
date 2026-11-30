@@ -13,6 +13,8 @@ contextBridge.exposeInMainWorld('desktop', {
   hideClient: () => ipcRenderer.send('client:hide'),
   // This page's chat column and the area beside it (renderer/chat-dock.js).
   dockChat: (value) => ipcRenderer.send('chat:dock', value),
+  // The chat column was folded, opened or resized; settings as getSettings returns them.
+  onChatDockChange: (handler) => { ipcRenderer.on('chat:changed', (_event, settings) => handler(settings)); },
   reloadClient: () => ipcRenderer.invoke('client:reload'),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   getDailyChallenge: () => ipcRenderer.invoke('daily:status'),

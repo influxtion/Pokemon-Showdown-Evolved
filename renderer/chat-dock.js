@@ -8,6 +8,7 @@ window.ChatDock = (() => {
   const root = document.documentElement;
   const KEY = 'chatDock.width';
   const DEFAULT_WIDTH = 320;
+  const FOLDED_WIDTH = 40; // app/chat-dock.js
   let width = DEFAULT_WIDTH;
   try {
     const saved = localStorage.getItem(KEY);
@@ -30,7 +31,8 @@ window.ChatDock = (() => {
   // Settings as getSettings returns them.
   function apply(settings) {
     if (!settings || typeof settings !== 'object') return;
-    setWidth(settings.chatDock !== false && Number.isInteger(settings.chatDockWidth) ? settings.chatDockWidth : 0);
+    const open = Number.isInteger(settings.chatDockWidth) ? settings.chatDockWidth : DEFAULT_WIDTH;
+    setWidth(settings.chatDock === false ? 0 : settings.chatDockFolded === true ? FOLDED_WIDTH : open);
   }
 
   const box = (rect) => ({ x: rect.left, y: rect.top, width: rect.width, height: rect.height });
@@ -85,6 +87,7 @@ window.ChatDock = (() => {
     addEventListener('resize', schedule);
     schedule();
     window.desktop?.getSettings?.().then((result) => { if (result?.ok) apply(result.settings); }).catch(() => {});
+    window.desktop?.onChatDockChange?.(apply);
   });
 
   return { apply, extend, sync: schedule };

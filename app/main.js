@@ -121,7 +121,8 @@ let dockKey = ''; // the options last sent to the client page
 let clientClear = false; // the client view is see-through, widened over a page for a popup
 
 const dockOn = () => Boolean(settings?.get('chatDock') && clientShell);
-const dockConfig = (mode, at) => chatDock.dockOptions({ mode, at, width: settings.get('chatDockWidth'), room: settings.get('chatDockRoom') });
+const dockConfig = (mode, at) => chatDock.dockOptions({ mode, at, width: settings.get('chatDockWidth'),
+  room: settings.get('chatDockRoom'), folded: settings.get('chatDockFolded') });
 // Where a rectangle sits inside another, in the inner view's coordinates.
 const within = (outer, inner) => ({ x: inner.x - outer.x, y: inner.y - outer.y, width: inner.width, height: inner.height });
 const practiceDockScript = () => chatDock.chatDockScript(dockConfig(dockOn() ? 'reserve' : 'off'));
@@ -179,11 +180,13 @@ function placeClient() {
   client.setVisible(true);
 }
 
-// Settings changed or the shell came or went: both views take the new options.
+// Settings changed or the shell came or went: both views take the new options, and the launcher
+// page resizes its column.
 function refreshDock() {
   dockKey = '';
   placeClient();
   practiceView?.run(practiceDockScript());
+  if (win && !win.isDestroyed()) win.webContents.send('chat:changed', settings.snapshot());
 }
 
 // The client and practice pages report on their console (see chatMessage in app/chat-dock.js).
@@ -194,6 +197,9 @@ function chatFromClient(text) {
     placeClient();
   } else if (message?.type === 'room' && message.room !== settings.get('chatDockRoom')) {
     try { settings.set('chatDockRoom', message.room); } catch { /* Kept for this session only. */ }
+  } else if (message?.type === 'fold' && message.folded !== settings.get('chatDockFolded')) {
+    try { settings.set('chatDockFolded', message.folded); } catch { /* The page folds anyway; it is just not kept. */ }
+    refreshDock();
   }
 }
 

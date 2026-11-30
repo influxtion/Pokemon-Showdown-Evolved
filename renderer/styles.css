@@ -1192,6 +1192,8 @@ a.list-row:hover { background: var(--bg-hover); text-decoration: none; }
   font-size: var(--fs-sm);
 }
 html:not(.chat-docked) .chat-dock { display: none; }
+.chat-dock { overflow: hidden; }
+.chat-dock-note { max-width: 100%; padding: 0 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .challenge-bars { display: flex; flex-direction: column; min-width: 0; }
 .challenge-bars[hidden] { display: none; }
 .banner--challenge { border-left-color: var(--primary); gap: var(--space-2); padding: 6px var(--space-4); font-size: var(--fs-md); min-width: 0; }

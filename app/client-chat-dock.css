@@ -66,6 +66,11 @@ html.sd-launcher-shell .ps-room.sd-chat-docked .chat-log img {
 html.sd-launcher-shell .ps-room.sd-chat-docked .chat-log .chat {
   overflow-wrap: anywhere !important;
 }
+/* Folded: only the strip shows. */
+html.sd-launcher-shell.sd-chat-folded .ps-room.sd-chat-docked {
+  display: none !important;
+}
+
 /* The column is narrow, so Showdown collapses the user list to a count that opens it. Here the
    count is a bar across the top, with the chat below it, rather than floating over the chat. */
 html.sd-launcher-shell .ps-room.sd-chat-docked > :is(.userlist-minimized, .userlist-maximized) {
@@ -105,6 +110,7 @@ html.sd-launcher-shell .ps-room.sd-chat-docked:has(> .userlist-minimized) > :is(
   display: none !important;
 }
 html:not(.sd-launcher-shell) .sd-chat-head,
+html:not(.sd-launcher-shell) .sd-chat-strip,
 html:not(.sd-launcher-shell) .sd-chat-backdrop {
   display: none !important;
 }
@@ -149,6 +155,73 @@ html.sd-chat-stack .sd-chat-head {
 }
 .sd-chat-join:hover {
   background: var(--sd-bar-hover) !important;
+}
+.sd-chat-fold {
+  flex: none !important;
+  width: 28px !important;
+  height: 28px !important;
+  padding: 0 !important;
+  border: 1px solid var(--sd-border-strong) !important;
+  border-radius: 4px !important;
+  background: var(--sd-input) !important;
+  color: var(--sd-text) !important;
+  font: 600 20px/24px "Segoe UI", system-ui, sans-serif !important;
+  cursor: pointer !important;
+}
+.sd-chat-fold:hover {
+  background: var(--sd-hover) !important;
+}
+
+/* The folded column. */
+.sd-chat-strip {
+  position: absolute !important;
+  z-index: 20 !important;
+  top: var(--sd-slot-y) !important;
+  left: var(--sd-slot-x) !important;
+  width: var(--sd-slot-w) !important;
+  height: var(--sd-slot-h) !important;
+  box-sizing: border-box !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 10px !important;
+  margin: 0 !important;
+  padding: 12px 0 !important;
+  border: 0 !important;
+  border-left: 1px solid var(--sd-border) !important;
+  border-radius: 0 !important;
+  background: var(--sd-subtle) !important;
+  color: var(--sd-text) !important;
+  box-shadow: none !important;
+  font: 600 13px/1 "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif !important;
+  cursor: pointer !important;
+}
+.sd-chat-strip[hidden] {
+  display: none !important;
+}
+.sd-chat-strip:hover {
+  background: var(--sd-hover) !important;
+}
+.sd-chat-strip:focus-visible {
+  outline: 2px solid var(--sd-accent) !important;
+  outline-offset: -2px !important;
+}
+.sd-chat-strip-arrow {
+  font-size: 20px !important;
+  line-height: 20px !important;
+}
+.sd-chat-strip-label {
+  writing-mode: vertical-rl !important;
+  color: var(--sd-text-2) !important;
+}
+.sd-chat-strip-dot {
+  width: 8px !important;
+  height: 8px !important;
+  border-radius: 50% !important;
+  background: var(--sd-primary) !important;
+}
+.sd-chat-strip-dot[hidden] {
+  display: none !important;
 }
 
 /* While a popup is open on a launcher page, the view is widened over the page, which shows
