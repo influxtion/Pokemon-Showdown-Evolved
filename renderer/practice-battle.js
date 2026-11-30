@@ -25,10 +25,13 @@
   let polling = false;
   let actionError = '';
 
+  // The battle view also spans the chat column. It leaves the chat that column, or room under
+  // its log when the battle needs the width, and main lays the chat there (app/chat-dock.js).
   function sync() {
     if (area.hidden) return;
     const bounds = area.getBoundingClientRect();
-    window.desktop.showPractice({ x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height });
+    const box = { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height };
+    window.desktop.showPractice(window.ChatDock ? window.ChatDock.extend(box) : box);
   }
 
   function showEmpty(title, text, canLeave) {
@@ -127,6 +130,7 @@
   useLocal.addEventListener('click', () => act(() => window.desktop.usePracticeLocal()));
   new ResizeObserver(sync).observe(area);
   window.addEventListener('resize', sync);
+  document.addEventListener('chat-dock-change', sync);
   refresh();
   setInterval(refresh, 1000);
 })();

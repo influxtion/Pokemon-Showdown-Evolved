@@ -1174,6 +1174,24 @@ a.list-row:hover { background: var(--bg-hover); text-decoration: none; }
 .main > .topbar { grid-row: 2; }
 .main > .challenge-bars { grid-row: 3; }
 .main > :not(.tabstrip):not(.topbar):not(.challenge-bars) { grid-row: 4; }
+
+/* Chat dock (renderer/chat-dock.js): a column on the right of every page, below the top bars,
+   that the Showdown client's chat is laid over. The page makes room for it. */
+.main { grid-template-columns: minmax(0, 1fr) var(--chat-dock-w, 0px); }
+.main > :is(.tabstrip, .topbar, .challenge-bars) { grid-column: 1 / -1; }
+.main > :not(.tabstrip):not(.topbar):not(.challenge-bars):not(.chat-dock) { grid-column: 1; }
+.main > .chat-dock { grid-column: 2; }
+.chat-dock {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--border);
+  background: var(--bg-panel);
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+html:not(.chat-docked) .chat-dock { display: none; }
 .challenge-bars { display: flex; flex-direction: column; min-width: 0; }
 .challenge-bars[hidden] { display: none; }
 .banner--challenge { border-left-color: var(--primary); gap: var(--space-2); padding: 6px var(--space-4); font-size: var(--fs-md); min-width: 0; }
