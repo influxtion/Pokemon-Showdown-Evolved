@@ -22,6 +22,13 @@ html.sd-launcher-shell.sd-chat-only,
 html.sd-launcher-shell.sd-chat-only body {
   overflow: hidden !important;
 }
+/* Beside or under a room, the column is sized from innerWidth/innerHeight. Rooms scroll inside
+   themselves, so the document never needs to: a scrollbar that appeared for a moment would
+   otherwise narrow the page under the column and keep both scrollbars for good. */
+html.sd-launcher-shell:is(.sd-chat-side, .sd-chat-stack),
+html.sd-launcher-shell:is(.sd-chat-side, .sd-chat-stack) body {
+  overflow: hidden !important;
+}
 
 /* The docked room sits under its header, whatever Showdown's single-room mode says. */
 html.sd-launcher-shell .ps-room.sd-chat-docked {
