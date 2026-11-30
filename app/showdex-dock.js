@@ -2,6 +2,10 @@
 
 // Runs in the client, alongside the pinned Showdex build. Keep its React roots and battle
 // subscriptions intact; only arrange the existing calculator and battle chrome.
+//
+// The battle's right-hand column shows either the battle log (with chat) or the calculator, never
+// both, so the field and the controls keep their full size. Two tabs above that column switch
+// between them. The last choice applies to every battle in this view.
 function installShowdexDock() {
   if (window.__sdShowdexDock) return true;
   const root = document.documentElement;
@@ -9,23 +13,92 @@ function installShowdexDock() {
   const entries = new Map();
   const practice = root.hasAttribute('data-practice-state');
   const seeded = new WeakSet();
+  // Matches showdex-theme.css: the tabs are TAB_HEIGHT tall with TAB_GAP under them, and the log
+  // is pushed down by their sum.
+  const TAB_HEIGHT = 32;
+  const TAB_GAP = 8;
+  let preferred = 'calc';
   const enabled = () => practice || root.classList.contains('sd-launcher-shell');
   const panelId = (id) => 'view-calcdex-' + id.replace(/[^a-z0-9]/g, '');
+  const shown = (node) => Boolean(node && node.offsetHeight && getComputedStyle(node).display !== 'none');
+
   function clear(entry) {
-    entry.room.el.classList.remove('sd-calcdex-battle', 'sd-calcdex-compact');
+    entry.room.el.classList.remove('sd-calcdex-tabbed', 'sd-calcdex-shown');
     entry.calc.classList.remove('sd-calcdex-docked', 'sd-calcdex-parked');
-    entry.button.remove();
+    entry.tabs.remove();
   }
+
+  // The view a battle shows. The native overlay keeps its own open state, so it decides there.
+  function viewOf(entry) {
+    if (entry.overlay) return entry.overlay.style.display !== 'none' ? 'calc' : 'log';
+    return preferred;
+  }
+
+  function choose(entry, view) {
+    preferred = view;
+    if (entry.overlay && viewOf(entry) !== view && typeof entry.room.toggleCalcdexOverlay === 'function') {
+      entry.room.toggleCalcdexOverlay();
+    }
+    scan();
+  }
+
+  function makeTabs(entry) {
+    const tabs = document.createElement('div');
+    tabs.className = 'sd-battle-tabs';
+    tabs.setAttribute('role', 'tablist');
+    tabs.setAttribute('aria-label', 'Right column');
+    for (const [view, label, title] of [
+      ['log', 'Battle log', 'Show the battle log and chat'],
+      ['calc', 'Showdex', 'Show the Showdex damage calculator'],
+    ]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'sd-battle-tab';
+      button.setAttribute('role', 'tab');
+      button.dataset.view = view;
+      button.textContent = label;
+      button.title = title;
+      button.addEventListener('click', (event) => {
+        event.stopPropagation();
+        choose(entry, view);
+      });
+      tabs.append(button);
+    }
+    return tabs;
+  }
+
   function openPanel(id) {
     if (!enabled() || !window.app) return false;
     const room = Object.values(app.rooms).find((r) => r.battle && panelId(r.id) === id);
     if (!room || !app.rooms[id]) return false;
-    const entry = entries.get(room.id);
-    if (entry) entry.open = true;
+    preferred = 'calc';
     app.focusRoom(room.id);
     scan();
     return true;
   }
+
+  // Lays the tabs over the top of the log's column and, when the calculator shows, puts it over
+  // the rest of that column. Measured from the log, so every client layout is covered.
+  function place(entry, view) {
+    const { room, calc, tabs } = entry;
+    const log = room.el.querySelector(':scope > .battle-log');
+    if (!shown(log)) {
+      tabs.hidden = true;
+      return;
+    }
+    tabs.style.setProperty('--sd-tabs-top', (log.offsetTop - TAB_HEIGHT - TAB_GAP) + 'px');
+    tabs.style.setProperty('--sd-tabs-left', log.offsetLeft + 'px');
+    tabs.style.setProperty('--sd-tabs-width', log.offsetWidth + 'px');
+    if (view !== 'calc') return;
+    const add = room.el.querySelector(':scope > .battle-log-add');
+    const top = log.getBoundingClientRect();
+    const bottom = (shown(add) ? add : log).getBoundingClientRect().bottom;
+    calc.style.setProperty('--sd-dock-top', top.top + 'px');
+    calc.style.setProperty('--sd-dock-left', top.left + 'px');
+    calc.style.setProperty('--sd-dock-width', top.width + 'px');
+    calc.style.setProperty('--sd-dock-height', Math.max(0, bottom - top.top) + 'px');
+  }
+
   function scan() {
     if (!window.app?.rooms) return;
     if (practice) {
@@ -65,60 +138,33 @@ function installShowdexDock() {
       if (!calc) continue;
       let entry = entries.get(room.id);
       if (!entry) {
-        const button = document.createElement('button');
-        button.className = 'button sd-showdex-dock-toggle';
-        button.type = 'button';
-        button.textContent = 'Showdex';
-        button.title = 'Show or hide the battle calculator';
-        entry = { room, calc, open: true, button };
+        entry = { room, calc, overlay };
+        entry.tabs = makeTabs(entry);
         entries.set(room.id, entry);
-        button.addEventListener('click', (event) => {
-          event.stopPropagation();
-          if (overlay && typeof room.toggleCalcdexOverlay === 'function') room.toggleCalcdexOverlay();
-          else entry.open = !entry.open;
-          scan();
-        });
-        room.el.append(button);
+        room.el.append(entry.tabs);
       }
       const active = enabled() && app.curRoom === room;
-      const open = overlay ? overlay.style.display !== 'none' : entry.open;
-      const docked = active && open;
-      entry.button.hidden = !active;
-      entry.button.setAttribute('aria-pressed', String(open));
-      if (!docked && room.el.classList.contains('sd-calcdex-battle')) room.el.scrollTop = 0;
-      room.el.classList.toggle('sd-calcdex-battle', docked);
+      const view = viewOf(entry);
+      const docked = active && view === 'calc';
+      entry.tabs.hidden = !active;
+      for (const tab of entry.tabs.children) {
+        const selected = tab.dataset.view === view;
+        tab.setAttribute('aria-selected', String(selected));
+        tab.tabIndex = selected ? 0 : -1;
+      }
+      room.el.classList.toggle('sd-calcdex-tabbed', active);
+      room.el.classList.toggle('sd-calcdex-shown', docked);
       calc.classList.toggle('sd-calcdex-docked', docked);
       // Panel rooms are otherwise hidden by Showdown's single-room mode. Do not leave an
       // invisible side room focused when switching back to the battle.
       if (panel) calc.classList.toggle('sd-calcdex-parked', enabled() && !docked && app.curRoom !== panel);
-      if (!docked) continue;
-      // The native overlay disables chat because it covers it. Our dock gives chat its own
-      // column, so keep both the input and spectator Join chat button usable.
+      // The native overlay disables chat because it covers it. Here chat shows only while the
+      // calculator is hidden, so keep the input and the spectator Join chat button usable.
       if (overlay) {
         for (const node of room.el.querySelectorAll('.battle-log, .battle-log-add')) node.style.opacity = '';
         for (const node of room.el.querySelectorAll('.battle-log-add textarea, .battle-log-add button')) node.disabled = false;
       }
-      const width = room.el.clientWidth;
-      const compact = width < 1250;
-      const fieldWidth = compact ? Math.min(640, width - 380) : 640;
-      const calcWidth = compact ? 348 : Math.min(400, width - 916);
-      const controls = room.el.querySelector('.battle-controls');
-      const controlsTop = 48 + 360 * Math.min(1, fieldWidth / 640);
-      const values = {
-        '--sd-dock-field': fieldWidth + 'px',
-        '--sd-dock-scale': String(Math.min(1, fieldWidth / 640)),
-        '--sd-dock-left': (compact ? fieldWidth + 24 : width - calcWidth - 12) + 'px',
-        '--sd-dock-width': calcWidth + 'px',
-        '--sd-dock-chat': (fieldWidth + 24) + 'px',
-        '--sd-dock-chat-right': (calcWidth + 24) + 'px',
-        '--sd-dock-controls': controlsTop + 'px',
-        '--sd-dock-chat-top': (controlsTop + (controls?.offsetHeight || 160) + 16) + 'px',
-      };
-      for (const [key, value] of Object.entries(values)) {
-        room.el.style.setProperty(key, value);
-        calc.style.setProperty(key, value);
-      }
-      room.el.classList.toggle('sd-calcdex-compact', compact);
+      if (active) place(entry, view);
     }
   }
   window.__sdShowdexDock = { openPanel, scan };

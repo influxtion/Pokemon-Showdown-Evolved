@@ -211,10 +211,10 @@ async function smoke() {
       console.error('Practice Showdex status', await player.executeJavaScript('({status:window.__SHOWDOWN_DESKTOP_SHOWDEX, requested:window.__SD_SHOWDEX_REQUESTED, app:typeof app, host:window.__SHOWDEX_HOST, rooms:Object.keys(app.rooms), scripts:[...document.scripts].filter(s=>s.src.startsWith("showdex:")).map(s=>s.src)})'));
       throw error;
     });
-    await until(() => player.executeJavaScript("!!document.querySelector('.sd-showdex-dock-toggle')"), 'practice calculator');
+    await until(() => player.executeJavaScript("!!document.querySelector('.sd-battle-tab[data-view=calc]')"), 'practice calculator');
     await player.executeJavaScript(`(() => {
-      const button = document.querySelector('.sd-showdex-dock-toggle');
-      if (button.getAttribute('aria-pressed') !== 'true') button.click();
+      const tab = document.querySelector('.sd-battle-tab[data-view=calc]');
+      if (tab.getAttribute('aria-selected') !== 'true') tab.click();
     })()`);
     const damage = await until(() => player.executeJavaScript(`(() => {
       const calc = document.querySelector('.sd-calcdex-docked [data-showdex-module=calcdex]');
@@ -231,8 +231,8 @@ async function smoke() {
       const field = room.querySelector('.battle').getBoundingClientRect();
       const log = room.querySelector('.battle-log').getBoundingClientRect();
       const calc = document.querySelector('.sd-calcdex-docked').getBoundingClientRect();
-      return log.left >= field.right && calc.left >= log.right && calc.right <= innerWidth;
-    })()`), true, 'practice order: battle, log, Showdex');
+      return calc.left >= field.right && Math.round(calc.left) === Math.round(log.left) && calc.right <= innerWidth;
+    })()`), true, 'practice: Showdex takes the log column beside the battle');
   }
 
   const firstMove = await battleEval(player, `
