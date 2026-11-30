@@ -3,7 +3,7 @@ productName: Pokemon Showdown Evolved
 publish:
   provider: github
   owner: influxtion
-  repo: Pokemon-Showdown-Launcher-App
+  repo: Pokemon-Showdown-Evolved
   releaseType: prerelease
 directories:
   output: out/windows

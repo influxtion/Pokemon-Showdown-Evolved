@@ -341,8 +341,11 @@ async function smoke() {
     for (const theme of ['light', 'dark']) {
       assert.equal(await call('setTheme', theme), true);
       await until(async () => {
+        // The battle view also spans the chat column (renderer/chat-dock.js), on by default.
         const expected = await run(`(() => {
-          const rect = document.getElementById('battle-area').getBoundingClientRect();
+          const r = document.getElementById('battle-area').getBoundingClientRect();
+          const box = { x: r.x, y: r.y, width: r.width, height: r.height };
+          const rect = window.ChatDock ? window.ChatDock.extend(box) : box;
           return { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) };
         })()`);
         const bounds = view.getBounds();

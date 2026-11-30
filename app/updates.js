@@ -2,7 +2,7 @@
 
 const { EventEmitter } = require('node:events');
 
-const RELEASES_URL = 'https://github.com/influxtion/Pokemon-Showdown-Launcher-App/releases';
+const RELEASES_URL = 'https://github.com/influxtion/Pokemon-Showdown-Evolved/releases';
 
 // Local work stays protected; an unavailable Showdown client must not prevent updates.
 function restartBlocker({ session, dirty, busy, practice }) {

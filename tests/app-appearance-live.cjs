@@ -6,6 +6,16 @@ const fs = require('node:fs'), os = require('node:os'), path = require('node:pat
 const { app, BrowserWindow } = require('electron');
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'showdown-appearance-live-'));
 app.setPath('userData', profile);
+// Electron's capture intermittently fails with UnknownVizError; retry only that.
+async function captureImage(contents) {
+  for (let attempt = 0; ; attempt++) {
+    try { return await contents.capturePage(); }
+    catch (error) {
+      if (!String(error).includes('UnknownVizError') || attempt >= 3) throw error;
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
+  }
+}
 fs.writeFileSync(path.join(profile, 'settings.json'), JSON.stringify({ theme:'light', homeLayout:'classic', showdexPrompted:true }));
 require('../app/main');
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -49,7 +59,7 @@ app.whenReady().then(async()=>{
       win.setSize(width,height);
       for(const screen of ['practice','replays','settings','resources']) {
         await native(screen);await pause(250);
-        fs.writeFileSync(path.join(output,screen+'-'+width+'-'+theme+'.png'),(await win.webContents.capturePage()).toPNG());
+        fs.writeFileSync(path.join(output,screen+'-'+width+'-'+theme+'.png'),(await captureImage(win.webContents)).toPNG());
       }
       for(const room of ['teambuilder','community','ladder','rooms','battles','lobby']) {
         await open(room);
@@ -68,7 +78,7 @@ app.whenReady().then(async()=>{
           await page('window.HomeAppearance.ready.then(()=>true)');
           assert.equal(await page('document.getElementById("background-credit").hidden'),false,room+' artwork credit');
         }
-        fs.writeFileSync(path.join(output,room+'-'+width+'-'+theme+'.png'),(await client.capturePage()).toPNG());
+        fs.writeFileSync(path.join(output,room+'-'+width+'-'+theme+'.png'),(await captureImage(client)).toPNG());
       }
     }
   }

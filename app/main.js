@@ -1199,6 +1199,10 @@ app.whenReady().then(async () => {
     logger.write('linux-desktop-failed');
   }
   settings = new Settings(app.getPath('userData'));
+  // The chat column always starts folded; opening it lasts until the app quits.
+  if (settings.get('chatDockFolded') !== true) {
+    try { settings.set('chatDockFolded', true); } catch { /* Folded for this launch regardless. */ }
+  }
   showdexInstaller = new ShowdexInstaller(app.getPath('userData'));
   // Keep an existing developer opt-in working; new installs use only the per-profile copy.
   if (app.isPackaged || !settings.get('showdexEnabled') || fs.existsSync(showdexInstaller.target)) {

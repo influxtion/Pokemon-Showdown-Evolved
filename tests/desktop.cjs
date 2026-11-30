@@ -57,6 +57,9 @@ app.whenReady().then(async () => {
   ipcMain.handle('showdown:snapshot', () => ({ ...snapshot, connected: current.connected }));
   const run = (code) => renderer.executeJavaScript(code);
   const load = async (file) => {
+    // The launcher navigates by itself (a battle auto-switch, a tab shortcut); a load started
+    // while that is still committing is aborted, so let it settle first.
+    await until(() => !renderer.isLoading(), 'pending navigation settles');
     await win.loadFile(path.join(__dirname, '..', 'renderer', file));
     await pause(200);
   };

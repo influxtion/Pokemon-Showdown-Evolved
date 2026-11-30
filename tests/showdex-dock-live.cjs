@@ -66,8 +66,9 @@ app.whenReady().then(async () => {
       assert.ok(layout.calc.x + layout.calc.w <= layout.width, 'calculator fits client');
       assert.ok(layout.calc.y + layout.calc.h <= layout.height, 'calculator fits client height');
       assert.ok(layout.controls.y >= layout.field.y + layout.field.h, 'controls below field');
-      assert.equal(Math.round(layout.calc.x), Math.round(layout.chat.x), 'calculator takes the log column');
-      assert.equal(Math.round(layout.calc.w), Math.round(layout.chat.w), 'calculator as wide as the log column');
+      // Within a pixel: the log sits at a fractional offset when the chat dock narrows the room.
+      assert.ok(Math.abs(layout.calc.x - layout.chat.x) <= 1, 'calculator takes the log column');
+      assert.ok(Math.abs(layout.calc.w - layout.chat.w) <= 1, 'calculator as wide as the log column');
       assert.ok(layout.tabs.y + layout.tabs.h <= layout.calc.y, 'tabs above the calculator');
       fs.writeFileSync(path.join(captures, `dock-${theme}-${width}.png`), (await view.webContents.capturePage()).toPNG());
     }
