@@ -2,8 +2,9 @@
    in --sd-slot-*; these rules move rooms out of its way. The live client's rules apply only under
    sd-launcher-shell, so the client's own layout returns if the bridge stops driving it. */
 
-/* Beside: every other room ends where the chat column starts. */
-:is(html.sd-launcher-shell, html[data-practice-state]).sd-chat-side .ps-room:not(.sd-chat-docked) {
+/* Beside: every other room ends where the chat column starts. The docked Showdex panel is
+   fixed to the battle log's column instead (app/showdex-theme.css). */
+:is(html.sd-launcher-shell, html[data-practice-state]).sd-chat-side .ps-room:not(.sd-chat-docked):not(.sd-calcdex-docked) {
   right: var(--sd-chat-w) !important;
   width: auto !important;
 }
