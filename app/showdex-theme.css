@@ -37,6 +37,7 @@
   width: var(--sd-dock-width) !important;
   height: var(--sd-dock-height) !important;
   min-width: 0 !important;
+  margin: 0 !important;
   z-index: 15 !important;
   box-sizing: border-box !important;
   border: 1px solid var(--sd-border) !important;

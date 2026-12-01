@@ -62,7 +62,8 @@ app.whenReady().then(async () => {
       assert.equal(layout.current, id);
       assert.ok(layout.calc && layout.calc.display !== 'none');
       assert.ok(layout.tabs && layout.tabs.display !== 'none', 'log and Showdex tabs shown');
-      assert.ok(layout.calc.x >= layout.field.x + layout.field.w, 'calculator never covers the field');
+      // Sub-pixel tolerance: at 1024 the log abuts the field and the two edges differ only in float precision.
+      assert.ok(layout.calc.x >= layout.field.x + layout.field.w - 0.5, 'calculator never covers the field');
       assert.ok(layout.calc.x + layout.calc.w <= layout.width, 'calculator fits client');
       assert.ok(layout.calc.y + layout.calc.h <= layout.height, 'calculator fits client height');
       assert.ok(layout.controls.y >= layout.field.y + layout.field.h, 'controls below field');

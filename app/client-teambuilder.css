@@ -2082,8 +2082,14 @@ html.sd-launcher-shell #room-teambuilder {
     .sd-te-stat { min-height: 30px !important; }
     .sd-te-stats-foot { margin-top: 6px !important; padding-top: 8px !important; gap: 6px 16px !important; }
     .sd-te-budget-note, .sd-te-stats-hint { display: none !important; }
-    .sd-te-stats { --sd-te-cols: minmax(56px, 1fr) 92px 44px 56px 48px; }
-    .sd-te-stats[data-natures="false"] { --sd-te-cols: minmax(56px, 1fr) 92px 44px 48px; }
-    .sd-te-stats[data-ivs="false"] { --sd-te-cols: minmax(56px, 1fr) 92px 56px 48px; }
+    /* Fits the ~320px editor column left at 1024x640 beside the folded chat strip. */
+    .sd-te-stat-cols, .sd-te-stat { column-gap: 6px !important; }
+    /* Room for "Level 50 · Base stat total 600" on one line beside the budget. */
+    .sd-te-stats-head { gap: 10px !important; }
+    .sd-te-budget { flex-basis: 140px !important; }
+    .sd-te-stats { --sd-te-cols: minmax(50px, 1fr) 80px 44px 56px 48px; }
+    .sd-te-stats[data-natures="false"] { --sd-te-cols: minmax(50px, 1fr) 80px 44px 48px; }
+    .sd-te-stats[data-ivs="false"] { --sd-te-cols: minmax(50px, 1fr) 80px 56px 48px; }
+    .sd-te-stats[data-ivs="false"][data-natures="false"] { --sd-te-cols: minmax(50px, 1fr) 80px 48px; }
   }
 }

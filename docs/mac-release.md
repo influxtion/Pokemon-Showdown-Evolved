@@ -34,11 +34,11 @@ The prepared workflow uses the Apple ID route above. On your own signing Mac, ch
 
 Do not leave incomplete variables from another route set. The preflight intentionally rejects partial credentials instead of silently selecting a fallback. An installed Developer ID certificate alone cannot authenticate notarization; notarization credentials alone cannot sign the app. Apple account agreements, membership status and certificate validity must also be current.
 
-## Build after approval to integrate into main
+## Build from main
 
-Until the owner approves integration, leave the audit branch available for review. The workflow checks out main, so dispatching it before integration cannot produce an audit-branch release. In particular, main currently lacks the new release preflight and will fail instead of packaging this feature source.
+The audit changes, including the release preflight, are on main. The workflow always checks out main, so a candidate can never contain feature-branch source.
 
-After approval and integration:
+To build a candidate:
 
 1. Fetch main and record its exact commit. Confirm `package.json` is 1.0.0 and the checkout is clean.
 2. Use the **Release candidate builds** workflow, choosing `macos` (both architectures) or `all`, version 1.0.0. This uploads only private Actions review artifacts. No run was dispatched during the audit fixes.

@@ -4,7 +4,9 @@ publish:
   provider: github
   owner: influxtion
   repo: Pokemon-Showdown-Evolved
-  releaseType: prerelease
+  # Inert (packaging uses --publish never), but a stable 1.0.0 must be a full release: stable
+  # installations follow GitHub's latest non-prerelease (app/updates.js).
+  releaseType: release
 directories:
   output: out/windows
 asar: true
