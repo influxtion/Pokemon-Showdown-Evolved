@@ -8,7 +8,7 @@ Pokemon Showdown Evolved is a free, open-source desktop app for [Pokémon Showdo
 
 [Download the latest published release](https://github.com/influxtion/Pokemon-Showdown-Evolved/releases/latest). Choose only the platforms listed in that release's assets. No Git or Node.js is needed to install the desktop app.
 
-This branch prepares **1.0.0**, which has not been published. The planned direct-download Mac build uses Developer ID signing and notarization and requires macOS 13 or later. Native verification is still required before advertising Mac support. Local Foul Play may require Apple's Command Line Tools; local Metamon requires Apple Silicon and macOS 14 or later and is unavailable on Intel Macs. Cloud bots support both Mac architectures when the service is available. [Mac release preparation](docs/mac-release.md).
+Version **1.0.0** is being prepared and has not been published yet. The planned direct-download Mac build uses Developer ID signing and notarization and requires macOS 13 or later. Native verification is still required before advertising Mac support. Local Foul Play may require Apple's Command Line Tools; local Metamon requires Apple Silicon and macOS 14 or later and is unavailable on Intel Macs. Cloud bots support both Mac architectures when the service is available. [Mac release preparation](docs/mac-release.md).
 
 ## Home preview
 
@@ -35,7 +35,7 @@ Read [Privacy and data use](PRIVACY.md) for local storage, embedded advertising,
 
 <img src="assets/readme/eevee.png" alt="Pixel-art Eevee, our mascot" width="96" height="96">
 
-Eevee is our mascot. The pixel sprites comes from [Pokémon Showdown](https://play.pokemonshowdown.com/sprites/gen5/eevee.png).
+Eevee is our mascot. The pixel sprite comes from [Pokémon Showdown](https://play.pokemonshowdown.com/sprites/gen5/eevee.png).
 
 Built with [Electron](https://www.electronjs.org/), [Pokémon Showdown](https://github.com/smogon/pokemon-showdown), [Showdex](https://github.com/doshidak/showdex), and [Foul Play](https://github.com/pmariglia/foul-play).
 
