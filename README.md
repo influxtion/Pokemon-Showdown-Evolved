@@ -21,6 +21,7 @@ The classic Home layout in light mode, with the Evolved sidebar, Sunrise Ocean b
 - **Online play:** The official Showdown client modernized with a clean, restyled look and collected all together
 - **Bot practice:** Practice against the best bots in competitive Pokemon with just a click, like how Chess and other competitive games do it. Test teams and your skill
 - **Showdex:** Optional damage calculations integrated. Install it on first launch or from Settings
+- **Pokémon filters:** Narrow the Teambuilder's list by type, matchup, moves, role, ability, stats, tier and more, and sort by any stat, bulk or weight
 - **Daily Bot Gauntlet Challenge:** three attempts each day against Medium difficulty, with local streaks and clear history. Keep sharp and work towards winning
 - **Replay notes:** Bookmark replay links, write notes, watch replays alongside them, and import or export backups with conflict review.
 - **Your workspace:** Light and dark themes, two Home layouts, adjustable battle width, and keyboard shortcuts for tabs and notes.

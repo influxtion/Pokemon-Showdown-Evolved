@@ -24,6 +24,7 @@
     "test:stats": "node scripts/test-desktop.js --stats",
     "test:appearance:live": "node scripts/test-desktop.js --appearance-live",
     "test:teambuilder:live": "node scripts/test-desktop.js --teambuilder-live",
+    "test:pokemon-filter:live": "node scripts/test-desktop.js --pokemon-filter-live",
     "test:profile:live": "node scripts/test-desktop.js --profile-live",
     "test:showdex:live": "node scripts/test-desktop.js --showdex-live",
     "test:showdex:dock": "node scripts/test-desktop.js --showdex-dock-live",

@@ -8,6 +8,7 @@ delete env.ELECTRON_RUN_AS_NODE;
 const liveFile = process.argv.includes('--stats') ? 'stats-desktop.cjs'
   : process.argv.includes('--profile-live') ? 'profile-live.cjs'
   : process.argv.includes('--teambuilder-live') ? 'teambuilder-live.cjs'
+  : process.argv.includes('--pokemon-filter-live') ? 'pokemon-filter-live.cjs'
   : process.argv.includes('--startup-live') ? 'startup-live.cjs'
   : process.argv.includes('--appearance-live') ? 'app-appearance-live.cjs'
   : process.argv.includes('--showdex-live') ? 'showdex-live.cjs'

@@ -1,0 +1,161 @@
+/* Teambuilder Pokémon filters (app/pokemon-filter.js): controls in the picker header and the pane
+   that covers the set editor while filters are open. Colours are the tokens of client-theme.css. */
+html.sd-launcher-shell #room-teambuilder {
+  .sd-te-picker-head:has(> .sd-pf-open:not([hidden])) {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    h2 { flex: 1 0 100% !important; margin: 0 0 4px !important; }
+    .sd-te-picker-search { flex: 1 1 120px !important; min-width: 0 !important; }
+  }
+  [class^="sd-pf-"][hidden] { display: none !important; }
+
+  /* One flat control style for everything here. */
+  .sd-pf-open, .sd-pf-done, .sd-pf-direction, .sd-pf-clear, .sd-pf-chip, .sd-pf-option,
+  .sd-pf-choice button, .sd-pf-token button, .sd-pf-sort select {
+    appearance: none !important;
+    box-sizing: border-box !important;
+    margin: 0 !important;
+    border: 1px solid var(--sd-border-strong) !important;
+    border-radius: 4px !important;
+    background: var(--sd-panel) none !important;
+    color: var(--sd-text) !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    font: 12px/1 "Segoe UI", system-ui, sans-serif !important;
+    cursor: pointer !important;
+  }
+  .sd-pf-open:hover, .sd-pf-done:hover, .sd-pf-direction:hover, .sd-pf-chip:hover, .sd-pf-option:hover,
+  .sd-pf-choice button:hover, .sd-pf-token button:hover { background: var(--sd-hover) !important; }
+  .sd-pf-open:focus-visible, .sd-pf-done:focus-visible, .sd-pf-direction:focus-visible, .sd-pf-clear:focus-visible,
+  .sd-pf-chip:focus-visible, .sd-pf-option:focus-visible, .sd-pf-choice button:focus-visible,
+  .sd-pf-token button:focus-visible, .sd-pf-sort select:focus-visible, .sd-pf-pane input:focus-visible {
+    outline: 2px solid var(--sd-accent) !important;
+    outline-offset: 1px !important;
+  }
+
+  /* ----- Picker header ----- */
+  .sd-pf-open {
+    flex: none !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    height: 34px !important;
+    padding: 0 12px !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+  }
+  .sd-pf-open[aria-expanded="true"] { border-color: var(--sd-accent) !important; background: color-mix(in srgb, var(--sd-accent) 14%, var(--sd-panel)) !important; }
+  .sd-pf-badge {
+    min-width: 18px !important;
+    box-sizing: border-box !important;
+    padding: 3px 5px !important;
+    border-radius: 3px !important;
+    background: var(--sd-primary) !important;
+    color: var(--sd-on-primary) !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    text-align: center !important;
+    font-variant-numeric: tabular-nums !important;
+  }
+  .sd-pf-sortrow { flex: 1 0 100% !important; display: flex !important; align-items: center !important; gap: 6px !important; min-width: 0 !important; }
+  .sd-pf-count { flex: 1 1 auto !important; min-width: 0 !important; white-space: nowrap !important; color: var(--sd-text-2) !important; font-size: 12px !important; font-variant-numeric: tabular-nums !important; }
+  .sd-pf-sort { position: relative !important; display: flex !important; align-items: center !important; gap: 8px !important; min-width: 0 !important; color: var(--sd-text-2) !important; font-size: 12px !important; white-space: nowrap !important; }
+  /* Native painting ignores borders set from a user stylesheet, so these two draw their own. */
+  .sd-pf-sort::after { content: "\f107" !important; position: absolute !important; right: 9px !important; font: 14px/1 FontAwesome !important; color: var(--sd-text-2) !important; pointer-events: none !important; }
+  .sd-pf-sort select { width: 148px !important; min-width: 0 !important; height: 28px !important; padding: 0 22px 0 8px !important; text-overflow: ellipsis !important; background: var(--sd-input) !important; }
+  .sd-pf-sort optgroup, .sd-pf-sort option { background: var(--sd-input) !important; color: var(--sd-text) !important; }
+  .sd-pf-direction { flex: none !important; width: 30px !important; height: 28px !important; padding: 0 !important; }
+  .sd-pf-direction:disabled { opacity: .45 !important; pointer-events: none !important; }
+
+  .sd-pf-chips { flex: 1 0 100% !important; display: flex !important; flex-wrap: wrap !important; gap: 4px !important; max-height: 82px !important; overflow: auto !important; scrollbar-width: thin !important; }
+  .sd-pf-chip {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    height: 24px !important;
+    padding: 0 8px !important;
+    border-color: var(--sd-accent) !important;
+    background: color-mix(in srgb, var(--sd-accent) 14%, var(--sd-panel)) !important;
+  }
+  .sd-pf-chip .fa { color: var(--sd-text-2) !important; font-size: 11px !important; }
+  .sd-pf-clear { height: 24px !important; padding: 0 8px !important; border-color: transparent !important; background: transparent !important; color: var(--sd-accent) !important; }
+  .sd-pf-clear:hover { text-decoration: underline !important; }
+
+  /* Excluded reads as red and struck through, so it never depends on colour alone. */
+  --pf-not: #c93434;
+  .sd-pf-chip.sd-pf-not, .sd-pf-token[data-state="exclude"] {
+    border-color: var(--pf-not) !important;
+    background: color-mix(in srgb, var(--pf-not) 14%, var(--sd-panel)) !important;
+  }
+
+  /* ----- Pane: takes the editor's column; the list beside it keeps the rest ----- */
+  .teamwrapper[data-sd-filters="open"] { grid-template-columns: 172px 344px minmax(0, 1fr) !important; }
+  .teamwrapper[data-sd-filters="open"] > .teamchartbox.individual { visibility: hidden !important; }
+  .sd-pf-pane {
+    grid-column: 2 !important;
+    grid-row: 2 !important;
+    z-index: 1 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    background: var(--sd-subtle) !important;
+    color: var(--sd-text) !important;
+    font: 13px/1.4 "Segoe UI", system-ui, sans-serif !important;
+  }
+  .sd-pf-head { flex: none !important; display: flex !important; align-items: center !important; gap: 8px !important; padding: 12px 16px !important; border-bottom: 1px solid var(--sd-border) !important; background: var(--sd-panel) !important; }
+  .sd-pf-head h2 { flex: 1 !important; margin: 0 !important; font-size: 15px !important; font-weight: 600 !important; }
+  .sd-pf-done { height: 28px !important; padding: 0 12px !important; font-weight: 600 !important; }
+  .sd-pf-body { flex: 1 !important; min-height: 0 !important; padding: 0 16px 16px !important; overflow: hidden auto !important; scrollbar-width: thin !important; }
+  .sd-pf-section { min-width: 0 !important; margin: 0 !important; padding: 14px 0 !important; border: 0 !important; border-bottom: 1px solid var(--sd-border) !important; }
+  .sd-pf-section:last-child { border-bottom: 0 !important; }
+  .sd-pf-section-head { display: flex !important; align-items: center !important; gap: 8px !important; min-height: 24px !important; margin-bottom: 6px !important; }
+  .sd-pf-section-head h3 { flex: 1 !important; margin: 0 !important; padding: 0 !important; border: 0 !important; background: transparent !important; color: var(--sd-text) !important; font: 600 13px/1.4 "Segoe UI", system-ui, sans-serif !important; }
+  .sd-pf-note, .sd-pf-sub { margin: 0 0 8px !important; color: var(--sd-text-2) !important; font-size: 12px !important; }
+  .sd-pf-sub { margin: 10px 0 6px !important; }
+  .sd-pf-choice { flex: none !important; display: flex !important; margin-left: auto !important; }
+  .sd-pf-choice button { height: 24px !important; padding: 0 10px !important; color: var(--sd-text-2) !important; }
+  .sd-pf-choice button:first-child { border-radius: 4px 0 0 4px !important; }
+  .sd-pf-choice button:last-child { margin-left: -1px !important; border-radius: 0 4px 4px 0 !important; }
+  .sd-pf-choice button[aria-pressed="true"] { position: relative !important; border-color: var(--sd-accent) !important; background: color-mix(in srgb, var(--sd-accent) 14%, var(--sd-panel)) !important; color: var(--sd-text) !important; font-weight: 600 !important; }
+
+  .sd-pf-types { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)) !important; gap: 4px !important; }
+  .sd-pf-options { display: flex !important; flex-wrap: wrap !important; gap: 4px !important; }
+  .sd-pf-option { height: 26px !important; padding: 0 10px !important; white-space: nowrap !important; }
+  .sd-pf-option[data-state="include"] { border-color: var(--sd-accent) !important; background: var(--sd-bar) !important; color: #fff !important; font-weight: 600 !important; }
+  .sd-pf-type { padding: 0 4px !important; border-color: color-mix(in srgb, var(--t) 55%, var(--sd-border)) !important; background: color-mix(in srgb, var(--t) 16%, var(--sd-panel)) !important; }
+  .sd-pf-type:hover { background: color-mix(in srgb, var(--t) 34%, var(--sd-panel)) !important; }
+  .sd-pf-type[data-state="include"] { border-color: var(--sd-text) !important; background: color-mix(in srgb, var(--t) 62%, var(--sd-panel)) !important; color: var(--sd-text) !important; box-shadow: inset 0 0 0 1px var(--sd-text) !important; }
+  .sd-pf-option[data-state="exclude"] { border-color: var(--pf-not) !important; background: color-mix(in srgb, var(--pf-not) 14%, var(--sd-panel)) !important; color: var(--sd-text) !important; text-decoration: line-through !important; text-decoration-thickness: 2px !important; }
+  .sd-pf-gen { min-width: 28px !important; padding: 0 !important; }
+
+  .sd-pf-search { position: relative !important; }
+  .sd-pf-search input { box-sizing: border-box !important; width: 100% !important; height: 30px !important; margin: 0 !important; padding: 0 8px !important; font-size: 13px !important; }
+  .sd-pf-menu { position: absolute !important; z-index: 3 !important; top: 32px !important; left: 0 !important; right: 0 !important; margin: 0 !important; padding: 4px !important; list-style: none !important; border: 1px solid var(--sd-border-strong) !important; border-radius: 4px !important; background: var(--sd-panel) !important; }
+  .sd-pf-menu li { margin: 0 !important; padding: 5px 8px !important; border-radius: 3px !important; color: var(--sd-text) !important; cursor: pointer !important; }
+  .sd-pf-menu li:hover { background: var(--sd-hover) !important; }
+  .sd-pf-menu li[aria-selected="true"] { background: var(--sd-bar) !important; color: #fff !important; }
+  .sd-pf-menu .sd-pf-nothing { background: transparent !important; color: var(--sd-text-2) !important; cursor: default !important; }
+  .sd-pf-tokens { display: flex !important; flex-wrap: wrap !important; gap: 4px !important; margin-top: 6px !important; }
+  .sd-pf-token { display: inline-flex !important; border: 1px solid var(--sd-accent) !important; border-radius: 4px !important; background: color-mix(in srgb, var(--sd-accent) 14%, var(--sd-panel)) !important; }
+  .sd-pf-token button { height: 24px !important; padding: 0 8px !important; border: 0 !important; background: transparent !important; }
+  .sd-pf-token button:last-child { padding: 0 8px 0 2px !important; color: var(--sd-text-2) !important; }
+
+  .sd-pf-stats { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 6px 16px !important; }
+  .sd-pf-stat { display: grid !important; grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr) !important; align-items: center !important; gap: 4px !important; font-size: 12px !important; font-weight: 600 !important; }
+  .sd-pf-stat input { box-sizing: border-box !important; width: 100% !important; min-width: 0 !important; height: 28px !important; margin: 0 !important; padding: 0 6px !important; font-size: 12px !important; font-variant-numeric: tabular-nums !important; appearance: none !important; border: 1px solid var(--sd-border-strong) !important; background: var(--sd-input) !important; color: var(--sd-text) !important; }
+  .sd-pf-stat input::-webkit-inner-spin-button { display: none !important; }
+
+  /* The first column also shows sort values such as 45,900 or 999.9. */
+  .sd-te-picker .utilichart .numcol { white-space: nowrap !important; }
+
+  @media (max-width: 1000px) {
+    .teamwrapper[data-sd-filters="open"] { grid-template-columns: 142px 300px minmax(0, 1fr) !important; }
+    .sd-pf-head { padding: 12px !important; }
+    .sd-pf-body { padding: 0 12px 12px !important; }
+  }
+}
+@media (prefers-color-scheme: dark) {
+  html.sd-launcher-shell #room-teambuilder { --pf-not: #ff7878; }
+}

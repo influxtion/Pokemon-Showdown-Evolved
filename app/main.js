@@ -21,6 +21,7 @@ const { CloudEngine, LocalEngine, MetamonEngine } = require('./practice-engines'
 const { PracticeView } = require('./practice-view');
 const { battleResizeScript, widthFromMessage } = require('./battle-resize');
 const chatDock = require('./chat-dock');
+const { pokemonFilterScript } = require('./pokemon-filter');
 const { PracticeTeams, FORMATS: TEAM_FORMATS } = require('./practice-teams');
 const { Logger } = require('./logging');
 const { WindowState } = require('./window-state');
@@ -44,7 +45,7 @@ let showdexApplied = false;
 let showdexLoadFailed = false;
 
 const RENDERER_DIR = path.join(__dirname, '..', 'renderer');
-const CLIENT_CSS = ['client-theme.css', 'client-shell.css', 'client-profile.css', 'client-battle.css', 'client-ladder.css', 'client-teambuilder.css', 'client-community.css', 'client-messages.css', 'client-rooms.css', 'client-friends.css', 'client-chat.css', 'client-tournament.css', 'showdex-theme.css', 'client-chat-dock.css']
+const CLIENT_CSS = ['client-theme.css', 'client-shell.css', 'client-profile.css', 'client-battle.css', 'client-ladder.css', 'client-teambuilder.css', 'client-pokemon-filter.css', 'client-community.css', 'client-messages.css', 'client-rooms.css', 'client-friends.css', 'client-chat.css', 'client-tournament.css', 'showdex-theme.css', 'client-chat-dock.css']
   .map((file) => fs.readFileSync(path.join(__dirname, file), 'utf8')).join('\n');
 // Restyled battle room, injected only while Settings > Battle screen is the launcher style, so
 // switching takes effect at once without reloading a battle.
@@ -344,6 +345,7 @@ function ensureClient() {
     bridge.installFormatModal();
     bridge.installTeamsView();
     bridge.installTeamEditor();
+    contents.executeJavaScript(pokemonFilterScript()).catch(() => {});
     dockKey = '';
     chatPopup = false;
     placeClient();
