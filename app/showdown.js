@@ -1822,6 +1822,40 @@ function readTeams(format) {
     .filter((t) => t.format === format);
 }
 
+// Team lab: every team's name and format, one team as export text (only if the index still
+// names that team), and saving export text as a new team the way "New team" does.
+function readLabTeams() {
+  if (!window.Storage || !Array.isArray(Storage.teams)) return null;
+  return Storage.teams.map((t, index) => ({ index, name: t.name, format: t.format, folder: t.folder || '' }));
+}
+
+function readLabTeam(index, name, format) {
+  const t = window.Storage && Array.isArray(Storage.teams) ? Storage.teams[index] : null;
+  if (!t || typeof t.name !== 'string' || t.name.slice(0, 80) !== name || t.format !== format) return null;
+  try {
+    return Storage.exportTeam(t.team);
+  } catch (e) {
+    return null;
+  }
+}
+
+function saveLabTeam(name, format, text) {
+  if (!window.Storage || !Array.isArray(Storage.teams) || typeof Storage.importTeam !== 'function') return false;
+  let sets;
+  try {
+    sets = Storage.importTeam(text);
+  } catch (e) {
+    return false;
+  }
+  if (!Array.isArray(sets) || !sets.length || sets.length > 6) return false;
+  Storage.teams.push({ name, format, team: Storage.packTeam(sets), capacity: 6, folder: '', iconCache: '' });
+  if (window.nodewebkit) Storage.saveTeam(Storage.teams[Storage.teams.length - 1]);
+  else Storage.saveTeams();
+  const room = app.rooms && app.rooms.teambuilder;
+  if (room && !room.curTeam && !room.exportMode && typeof room.update === 'function') room.update();
+  return Storage.teams.length - 1;
+}
+
 function readShowdex() {
   const state = window.__SHOWDOWN_DESKTOP_SHOWDEX;
   // The pinned bootstrap sets this only after render; closing its room does not unload it.
@@ -2112,6 +2146,37 @@ class ShowdownBridge {
     return raw.slice(0, 500).filter((t) => t && Number.isSafeInteger(t.index) && t.index >= 0 && t.index <= 9999 &&
       typeof t.team === 'string' && t.team.length <= 8192 && !/[\r\n]/.test(t.team))
       .map((t) => ({ index: t.index, name: str(t.name, 80) || 'Untitled', team: t.team }));
+  }
+
+  // Team lab's team list: [{ index, name, format, folder }], or null before the client loads.
+  async labTeams() {
+    const contents = this.getContents();
+    if (!contents || contents.isLoading()) return null;
+    let raw;
+    try { raw = await contents.executeJavaScript(call(readLabTeams)); } catch { return null; }
+    if (!Array.isArray(raw)) return null;
+    return raw.slice(0, 2000).filter((t) => t && Number.isSafeInteger(t.index) && t.index >= 0 && t.index <= 9999 &&
+      typeof t.format === 'string' && (t.format === '' || isId(t.format)))
+      .map((t) => ({ index: t.index, name: str(t.name, 80) || 'Untitled', format: t.format, folder: str(t.folder, 80) }));
+  }
+
+  async labTeam(index, name, format) {
+    const contents = this.getContents();
+    if (!contents || contents.isLoading() || !Number.isSafeInteger(index) || index < 0 || index > 9999 ||
+        typeof name !== 'string' || name.length > 80 || !isId(format)) return null;
+    let text;
+    try { text = await contents.executeJavaScript(call(readLabTeam, index, name, format)); } catch { return null; }
+    return typeof text === 'string' && text.length <= 12000 ? text : null;
+  }
+
+  // Index of the new team, or null.
+  async saveLabTeam(name, format, text) {
+    const contents = this.getContents();
+    const title = str(name, 80).replace(/[\u0000-\u001f|\/]/g, '').trim();
+    if (!contents || contents.isLoading() || !title || !isId(format) || typeof text !== 'string' || !text.trim() || text.length > 12000) return null;
+    let index;
+    try { index = await contents.executeJavaScript(call(saveLabTeam, title, format, text)); } catch { return null; }
+    return Number.isSafeInteger(index) && index >= 0 ? index : null;
   }
 
   async showdexStatus() {

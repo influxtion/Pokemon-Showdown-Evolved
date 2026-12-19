@@ -76,6 +76,7 @@ window.StatsActivity = (() => {
     resources: svg('<path d="M3 3.5h3.5A1.5 1.5 0 0 1 8 5v8a1.5 1.5 0 0 0-1.5-1.5H3zM13 3.5H9.5A1.5 1.5 0 0 0 8 5v8a1.5 1.5 0 0 1 1.5-1.5H13z"/>', round),
     home: svg('<path d="M2.5 7.5 8 3l5.5 4.5V13H10V9.5H6V13H2.5z"/>', round),
     stats: svg('<path d="M3 13V9M8 13V3M13 13V6"/>', ' stroke-linecap="round"'),
+    teamlab: svg('<path d="M6 2.5h4M7 2.5v4L3.2 12.6a1 1 0 0 0 .9 1.4h7.8a1 1 0 0 0 .9-1.4L9 6.5v-4M4.8 10h6.4"/>', ' stroke-linejoin="round" stroke-linecap="round"'),
     replays: svg('<path d="M4 2.5h8v11l-4-3-4 3z"/>', round),
     practice: svg('<rect x="2.5" y="5" width="11" height="8" rx="2"/><path d="M8 5V2.5M6 9v.5M10 9v.5"/>', ' stroke-linejoin="round" stroke-linecap="round"'),
     settings: svg('<path d="M2.5 4.5h3M8.5 4.5h5M2.5 11.5h7M12.5 11.5h1"/><circle cx="7" cy="4.5" r="1.5"/><circle cx="11" cy="11.5" r="1.5"/>', ' stroke-linecap="round"'),
@@ -302,6 +303,7 @@ window.StatsActivity = (() => {
   const PAGES = {
     'index.html': { title: 'Home', kind: 'home' },
     'stats.html': { title: 'Stats', kind: 'stats' },
+    'teamlab.html': { title: 'Team lab', kind: 'teamlab' },
     'replays.html': { title: 'Replays', kind: 'replays' },
     'practice.html': { title: 'Bots', kind: 'practice' },
     'practice-battle.html': { title: 'Bot battle', kind: 'battle' },

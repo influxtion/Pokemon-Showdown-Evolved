@@ -67,6 +67,14 @@ The adapter groups existing controls rather than reimplementing preference stora
 - **Review:** the official replay page opens beside the note, locked to that one replay. Showdown's player does all playback.
 - **Backup:** **Export** to versioned JSON; **Import** previews new / unchanged / conflict notes (existing kept by default) and applies in one atomic write. **Undo import** works for the current session only.
 
+### Team lab
+- **Teams:** any Teambuilder team in generations 3–9, or export text edited or pasted on the page. Showdown's simulator reads the text and checks legality for the chosen format.
+- **Overview:** defensive type chart (abilities such as Levitate and items such as Air Balloon included, optionally after Terastallizing), attack coverage per type, roles (hazards, removal, pivots, priority, speed control, setup, recovery, status, phazing; Fake Out, redirection and Protect in doubles), things to check, and teammate ideas from the format's common sets.
+- **Speed:** final speeds for the team and the format's common sets, with boosts, Tailwind, paralysis, weather, terrain and Trick Room.
+- **Damage:** the Smogon damage calculator between team members, common sets or any Pokémon, with boosts, Tera, status, HP, field, screens and hazards.
+- **Matchups:** a 1-on-1 estimate of each team member against each common set: hits to KO each way, then priority and speed.
+- **Saving:** edits are never written back. **Save as new team** adds a new Teambuilder team; **Open in Teambuilder** edits the original.
+
 ### Analysis (planned, not implemented)
 Reviews a finished game turn by turn and shows where the player's choices differed from an engine's.
 
@@ -241,6 +249,20 @@ While a Pokémon is being chosen, the Teambuilder's selection pane has a **Filte
 `app/pokemon-filter.js` is injected after `installTeamEditor` and styled by `app/client-pokemon-filter.css`. It wraps the client's own search instance (`find`, `toggleSort`, `addFilter`, `removeFilter`, `getTier`), so rows, keyboard selection, incremental rendering, legality, learnsets and generation differences stay Showdown's. The rules (`createFilterCore`) have no DOM access and are unit tested; options are built from the open format, so Gen 1 has no abilities and one Special stat. If anything throws, the client's plain list keeps working. Nothing is sent or saved. The idea follows [Cxlys' advanced search userscript](https://github.com/Cxlys/pokemon-showdown-advanced-search) (MIT); no code was copied, and its typed query syntax and saved custom flags are not included.
 
 Verification: `tests/pokemon-filter.test.js` (15 tests), and `npm run test:pokemon-filter:live` on the official client with a disposable guest profile. The live test checks listed Pokémon against the client's data for each kind of filter, sorting from the menu and headers, typed search, redraws, choosing a Pokémon, per-team state, six formats and both themes at three sizes. `--part=behaviour`, `layout` or `formats` runs one part. Screenshots are under ignored `out/pokemon-filter/`.
+
+### Team lab (December 2, 2026)
+
+`renderer/teamlab.html` is a launcher page with the team on the left and four analysis tabs. All analysis runs in a worker thread (`app/team-lab-worker.js`, started on first use, stopped after five idle minutes, ended if a request exceeds 30 seconds), so the main process never blocks. `app/team-lab.js` holds the analysis. It uses `@smogon/calc` 0.12.0 (MIT) for stats, final speed and damage, and the bundled practice simulator for reading export text, writing it back, legality and sprite names. Every set arriving there is normalized and bounded, whether it comes from the simulator, the renderer or the downloaded sets file.
+
+Teams come through three allowlisted bridge functions in `app/showdown.js`: a list of names and formats, one team as Showdown's own export text (only if the index still names that team), and saving export text as a new team the same way the client's "New team" does (appended, so other rooms' team indices don't shift). Edits on the page stay in memory and in session storage until the user explicitly saves. The IPC handlers accept requests only from `teamlab.html` while it is the page shown.
+
+**Common Pokémon** come from Showdown's public `play.pokemonshowdown.com/data/sets/<format>.json`, the file its teambuilder uses: the usage-based sets when present, otherwise the Smogon sample sets, one set per species. It is cached in memory for six hours. A 404 means the format has no sets; a failed download is reported as unavailable and retried after ten minutes, keeping any earlier copy. The file isn't ordered by usage, so the page never ranks Pokémon by usage. Team text is never sent anywhere.
+
+**Mechanics notes.** VGC formats apply the format's level adjustment (level 50) and doubles spread reduction. Protosynthesis and Quark Drive pick their stat from unboosted stats when Booster Energy, sun or Electric Terrain activates them, and keep it; the calculator's automatic choice would re-pick after boosts. Defensive cells apply immunity and damage-scaling abilities (Levitate, Flash Fire, absorb abilities, Thick Fat, Fluffy, Wonder Guard and others), with Lightning Rod and Storm Drain as redirection only before Gen 5. Coverage handles Freeze-Dry, Flying Press, Thousand Arrows, Scrappy/Mind's Eye, -ate abilities, Tera Blast, Ivy Cudgel and Raging Bull forms.
+
+**Matchups are an estimate, and the page says so.** For each pairing it takes each side's best move by hits to KO: the calculator's n when that KO is more likely than not, otherwise n+1, and from the average roll beyond the calculator's range. Fewer hits wins. On equal hits, priority then speed decides. Switching, recovery, status, setup, items that trigger later and chance beyond the damage roll are ignored. Teammate ideas score common Pokémon that resist the team's shared weaknesses (at least two and at least half the team weak, with fewer resists than weaknesses) and beat common Pokémon nothing on the team beats 1-on-1.
+
+Verification: `tests/team-lab.test.js` (14 tests) covers parsing, legality, ability/item immunities across generations, Booster Energy, speed modifiers, damage parity with direct calculator calls, crits, screens and boosts, VGC levels and spread damage, the matchup rules, sets-file cleaning, and the service's caching, bounds, stuck-worker recovery and idle stop. `npm run test:teamlab` (`tests/team-lab-desktop.cjs`) drives the real page and worker with simulated Teambuilder teams and a 12-species copy of the gen9ou sets file. It covers every tab, Trick Room, swap, custom Pokémon, matchup cells opening the damage view, teammate ideas, save as new team, pasted text in another format, session restore, and both themes at 1600×900, 1366×768 and 1024×640 without horizontal overflow. Signed-in team sync, the live sets download and a real Teambuilder save are not exercised by tests.
 
 ### Replay notes
 

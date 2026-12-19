@@ -17,6 +17,7 @@ Replay links can contain private access tokens. Notes, team exports, logs and di
 - **Local bots:** Downloads contact GitHub, Python/PyPI, PyTorch, Hugging Face, Rust, Smogon and bot-data hosts as applicable. These hosts receive ordinary download request information. Inference uses a private loopback connection and local worker processes. The rest of the app can still contact Showdown and other online services while you play locally.
 - **Showdex:** Installing the bundled optional integration does not require downloading its bundle from an extension store. Once enabled, it requests remote presets/catalogs and artwork. Its inspected Teledex diagnostics are stored locally; exporting a dump is a separate action.
 - **Replays and artwork:** Opening a replay or viewing remote images contacts their hosting services. Saving a replay note does not itself upload your note to a server.
+- **Team lab:** Teams are analyzed on your computer; team text is not uploaded. Opening a format downloads Showdown's public sets file for that format from play.pokemonshowdown.com, which receives ordinary request information. Save as new team writes only to the embedded client's local teams.
 - **App updates:** Update/download checks contact GitHub. Windows and supported Linux packages can download updates; macOS uses manual downloads. The app does not automatically restart to install an update.
 
 ## Retention and deletion

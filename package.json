@@ -22,6 +22,7 @@
     "test": "node --test tests/*.test.js api/test/*.test.js",
     "test:desktop": "node scripts/test-desktop.js",
     "test:stats": "node scripts/test-desktop.js --stats",
+    "test:teamlab": "node scripts/test-desktop.js --teamlab",
     "test:appearance:live": "node scripts/test-desktop.js --appearance-live",
     "test:teambuilder:live": "node scripts/test-desktop.js --teambuilder-live",
     "test:pokemon-filter:live": "node scripts/test-desktop.js --pokemon-filter-live",
@@ -46,6 +47,7 @@
     "electron-builder": "26.18.0"
   },
   "dependencies": {
+    "@smogon/calc": "0.12.0",
     "electron-updater": "6.8.11",
     "ws": "8.23.0"
   },

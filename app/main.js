@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { app, BrowserWindow, WebContentsView, Menu, ipcMain, nativeTheme, shell, dialog,
-  protocol, session: electronSession, screen, Notification } = require('electron');
+  protocol, session: electronSession, screen, Notification, net } = require('electron');
 require('./profile').configureProfile(app);
 // One writer per profile; independent test profiles still run side by side.
 const primaryInstance = app.requestSingleInstanceLock();
@@ -23,6 +23,7 @@ const { battleResizeScript, widthFromMessage } = require('./battle-resize');
 const chatDock = require('./chat-dock');
 const { pokemonFilterScript } = require('./pokemon-filter');
 const { PracticeTeams, FORMATS: TEAM_FORMATS } = require('./practice-teams');
+const { TeamLabService } = require('./team-lab-service');
 const { Logger } = require('./logging');
 const { WindowState } = require('./window-state');
 const { MessageAlerts } = require('./message-alerts');
@@ -78,6 +79,7 @@ let dailyStore = null;
 let dailyChallenge = null;
 let practiceView = null;
 let practiceTeams = null;
+let teamLab = null;
 // Where Foul Play's moves are computed: the cloud (default) or an opted-in local download.
 let cloudEngine = null;
 let localEngine = null;
@@ -447,6 +449,7 @@ function createWindow() {
   practice = new PracticeSession({ root: practiceRoot, scripts: practiceScripts, target });
   dailyChallenge = new DailyChallenge(dailyStore, practice);
   practiceTeams = new PracticeTeams({ root: practiceRoot });
+  teamLab ??= new TeamLabService({ root: practiceRoot, fetchImpl: (url, options) => net.fetch(url, options) });
   practiceView = new PracticeView({ window: win, root: path.join(practiceRoot, 'client'), css: CLIENT_CSS,
     onContents: contents => appearanceStyles.watch(contents),
     showdex: () => showdexBundle.installed && settings.get('showdexEnabled') ? { distDir: showdex.distDir } : null,
@@ -584,6 +587,30 @@ function isPracticeFrame(event, pages = ['/practice.html', '/practice-battle.htm
   return pages.some(page => sender.endsWith(page) && shown.endsWith(page));
 }
 const isBattleFrame = event => isPracticeFrame(event, ['/practice-battle.html']);
+const isTeamLabFrame = event => isPracticeFrame(event, ['/teamlab.html']);
+
+// Team lab (renderer/teamlab.html): Teambuilder teams in, analysis from its worker, and an
+// explicit save of edited text as a new team. app/team-lab-service.js checks every request.
+ipcMain.handle('teamlab:teams', async event => {
+  if (!isTeamLabFrame(event)) return null;
+  const teams = await bridge.labTeams();
+  return { ready: Boolean(teams), teams: teams || [] };
+});
+ipcMain.handle('teamlab:team', async (event, value) => {
+  if (!isTeamLabFrame(event) || !value || typeof value !== 'object') return { ok: false };
+  const text = await bridge.labTeam(value.index, value.name, value.format);
+  return text === null ? { ok: false, error: 'This team is no longer in the Teambuilder.' } : { ok: true, text };
+});
+ipcMain.handle('teamlab:analyze', (event, value) => (isTeamLabFrame(event) ? teamLab.analyze(value) : { ok: false }));
+ipcMain.handle('teamlab:speed', (event, value) => (isTeamLabFrame(event) ? teamLab.speed(value) : { ok: false }));
+ipcMain.handle('teamlab:damage', (event, value) => (isTeamLabFrame(event) ? teamLab.damage(value) : { ok: false }));
+ipcMain.handle('teamlab:custom', (event, value) => (isTeamLabFrame(event) ? teamLab.custom(value) : { ok: false }));
+ipcMain.handle('teamlab:dex', (event, format) => (isTeamLabFrame(event) ? teamLab.speciesList(format) : { ok: false }));
+ipcMain.handle('teamlab:save', async (event, value) => {
+  if (!isTeamLabFrame(event) || !value || typeof value !== 'object') return { ok: false };
+  const index = await bridge.saveLabTeam(value.name, value.format, value.text);
+  return index === null ? { ok: false, error: "The team couldn't be saved. Check that Showdown is loaded and the text is a team." } : { ok: true, index };
+});
 
 ipcMain.handle('practice:status', async event => {
   if (!isLauncherFrame(event)) return null;
@@ -1217,7 +1244,7 @@ app.whenReady().then(async () => {
   cloudEngine = new CloudEngine();
   localEngine = new LocalEngine({ dir: process.env.SHOWDOWN_FOULPLAY_DIR || path.join(app.getPath('userData'), 'foulplay') });
   metamonEngine = new MetamonEngine({ dir: process.env.SHOWDOWN_METAMON_DIR || path.join(app.getPath('userData'), 'metamon') });
-  app.on('will-quit', () => { localEngine?.dispose(); metamonEngine?.dispose(); });
+  app.on('will-quit', () => { localEngine?.dispose(); metamonEngine?.dispose(); teamLab?.dispose(); });
   try {
     showdexBundle = await showdex.registerAssets(electronSession.fromPartition(CLIENT_PARTITION));
   } catch {

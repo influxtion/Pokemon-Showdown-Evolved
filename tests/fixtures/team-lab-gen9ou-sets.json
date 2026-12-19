@@ -1,0 +1,233 @@
+{
+ "dex": {},
+ "stats": {
+  "Mandibuzz": {
+   "Showdown Usage": {
+    "level": 100,
+    "moves": [
+     "Roost",
+     "Defog",
+     "Foul Play",
+     "U-turn"
+    ],
+    "item": "Heavy-Duty Boots",
+    "ability": "Overcoat",
+    "nature": "Impish",
+    "evs": {
+     "hp": 248,
+     "def": 244,
+     "spe": 16
+    }
+   }
+  },
+  "Iron Valiant": {
+   "Showdown Usage": {
+    "level": 100,
+    "moves": [
+     "Moonblast",
+     "Close Combat",
+     "Psyshock",
+     "Calm Mind"
+    ],
+    "item": "Booster Energy",
+    "ability": "Quark Drive",
+    "nature": "Timid",
+    "evs": {
+     "spa": 252,
+     "spd": 4,
+     "spe": 252
+    }
+   }
+  },
+  "Barraskewda": {
+   "Showdown Usage": {
+    "level": 100,
+    "moves": [
+     "Liquidation",
+     "Flip Turn",
+     "Close Combat",
+     "Aqua Jet"
+    ],
+    "item": "Choice Band",
+    "ability": "Swift Swim",
+    "nature": "Adamant",
+    "evs": {
+     "atk": 252,
+     "spd": 4,
+     "spe": 252
+    }
+   }
+  },
+  "Gliscor": {
+   "Showdown Usage": {
+    "level": 100,
+    "moves": [
+     "Earthquake",
+     "Protect",
+     "Toxic",
+     "Spikes"
+    ],
+    "item": "Toxic Orb",
+    "ability": "Poison Heal",
+    "nature": "Impish",
+    "evs": {
+     "hp": 244,
+     "def": 252,
+     "spd": 12
+    }
+   }
+  },
+  "Garchomp": {
+   "Showdown Usage": {
+    "level": 100,
+    "moves": [
+     "Earthquake",
+     "Swords Dance",
+     "Scale Shot",
+     "Stealth Rock"
+    ],
+    "item": "Loaded Dice",
+    "ability": "Rough Skin",
+    "nature": "Jolly",
+    "evs": {
+     "atk": 252,
+     "spd": 4,
+     "spe": 252
+    }
+   }
+  },
+  "Kommo-o": {
+   "Showdown Usage": {
+    "level": 100,
+    "moves": [
+     "Clangorous Soul",
+     "Clanging Scales",
+     "Boomburst",
+     "Flamethrower"
+    ],
+    "item": "Throat Spray",
+    "ability": "Bulletproof",
+    "nature": "Timid",
+    "evs": {
+     "spa": 252,
+     "spd": 4,
+     "spe": 252
+    }
+   }
+  },
+  "Moltres": {
+   "Showdown Usage": {
+    "level": 100,
+    "moves": [
+     "Roost",
+     "Flamethrower",
+     "Will-O-Wisp",
+     "U-turn"
+    ],
+    "item": "Heavy-Duty Boots",
+    "ability": "Flame Body",
+    "nature": "Bold",
+    "evs": {
+     "hp": 248,
+     "def": 248,
+     "spe": 12
+    }
+   }
+  },
+  "Walking Wake": {
+   "Showdown Usage": {
+    "level": 100,
+    "moves": [
+     "Hydro Steam",
+     "Flamethrower",
+     "Dragon Pulse",
+     "Draco Meteor"
+    ],
+    "item": "Choice Specs",
+    "ability": "Protosynthesis",
+    "nature": "Modest",
+    "evs": {
+     "spa": 252,
+     "spd": 4,
+     "spe": 252
+    }
+   }
+  },
+  "Dondozo": {
+   "Showdown Usage": {
+    "level": 100,
+    "moves": [
+     "Rest",
+     "Sleep Talk",
+     "Body Press",
+     "Liquidation"
+    ],
+    "item": "Leftovers",
+    "ability": "Unaware",
+    "nature": "Impish",
+    "evs": {
+     "hp": 252,
+     "def": 252,
+     "spd": 4
+    }
+   }
+  },
+  "Dragonite": {
+   "Showdown Usage": {
+    "level": 100,
+    "moves": [
+     "Extreme Speed",
+     "Earthquake",
+     "Dragon Dance",
+     "Ice Spinner"
+    ],
+    "item": "Heavy-Duty Boots",
+    "ability": "Multiscale",
+    "nature": "Adamant",
+    "evs": {
+     "atk": 252,
+     "spd": 4,
+     "spe": 252
+    }
+   }
+  },
+  "Alomomola": {
+   "Showdown Usage": {
+    "level": 100,
+    "moves": [
+     "Wish",
+     "Flip Turn",
+     "Scald",
+     "Protect"
+    ],
+    "item": "Red Card",
+    "ability": "Regenerator",
+    "nature": "Relaxed",
+    "evs": {
+     "atk": 4,
+     "def": 252,
+     "spd": 252
+    }
+   }
+  },
+  "Iron Moth": {
+   "Showdown Usage": {
+    "level": 100,
+    "moves": [
+     "Fiery Dance",
+     "Sludge Wave",
+     "Substitute",
+     "Dazzling Gleam"
+    ],
+    "item": "Booster Energy",
+    "ability": "Quark Drive",
+    "nature": "Timid",
+    "evs": {
+     "def": 124,
+     "spa": 132,
+     "spe": 252
+    }
+   }
+  }
+ }
+}

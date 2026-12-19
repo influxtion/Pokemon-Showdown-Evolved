@@ -34,6 +34,17 @@ contextBridge.exposeInMainWorld('desktop', {
   usePracticeLocal: () => ipcRenderer.invoke('practice:use-local'),
   cancelLocalPracticeInstall: () => ipcRenderer.invoke('practice:cancel-install'),
   removeLocalPractice: () => ipcRenderer.invoke('practice:remove-local'),
+  // Team lab: the page's only channel to Teambuilder teams and the analysis worker.
+  teamLab: {
+    teams: () => ipcRenderer.invoke('teamlab:teams'),
+    team: (team) => ipcRenderer.invoke('teamlab:team', team),
+    analyze: (value) => ipcRenderer.invoke('teamlab:analyze', value),
+    speed: (value) => ipcRenderer.invoke('teamlab:speed', value),
+    damage: (value) => ipcRenderer.invoke('teamlab:damage', value),
+    custom: (value) => ipcRenderer.invoke('teamlab:custom', value),
+    dex: (format) => ipcRenderer.invoke('teamlab:dex', format),
+    save: (value) => ipcRenderer.invoke('teamlab:save', value),
+  },
   installShowdex: () => ipcRenderer.invoke('showdex:install'),
   getShowdex: () => ipcRenderer.invoke('showdex:status'),
   setSetting: (key, value) => ipcRenderer.invoke('settings:set', key, value),
