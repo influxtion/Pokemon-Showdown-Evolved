@@ -142,6 +142,9 @@ html, body {
   margin: 0;
 }
 
+/* Inherited by everything that scrolls; the default bars are grey. */
+html { scrollbar-color: var(--border-strong) transparent; }
+
 body {
   background: var(--bg-app);
   color: var(--text);
@@ -1253,6 +1256,8 @@ html.chat-folded .chat-dock-note { display: none; }
   background: var(--bg-subtle);
   font-size: var(--fs-sm);
 }
+/* The accent is too faint on the tinted foot. */
+.window-foot a { color: var(--text); }
 .room-add .input { flex: 1; min-width: 0; height: 28px; }
 .room-add .btn { height: 28px; }
 

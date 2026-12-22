@@ -182,9 +182,10 @@ test('session reads connection state and sanitizes room data', async () => {
 
   // The chat dock's room is reported so the launcher can leave it out of the tab strip.
   const docked = fakeContents((code) => vm.runInNewContext(code, {
-    window: { app, document, __sdChatDock: { room: () => 'lobby' } }, app, document,
+    window: { app, document, __sdChatDock: { room: () => 'lobby', tab: () => true } }, app, document,
   }));
-  assert.equal((await new ShowdownBridge(() => docked).session()).docked, 'lobby');
+  const beside = await new ShowdownBridge(() => docked).session();
+  assert.deepEqual([beside.docked, beside.dockedTab, state.dockedTab], ['lobby', true, false]);
 
   contents.executeJavaScript = async () => ({ rooms: [null, { id: 'bad/room' }, { id: 'battle-1', players: ['p'.repeat(100), 44], title: 'x'.repeat(100) }], current: 'bad/room', search: { formats: ['ok', 'bad/id'] }, popups: -1 });
   const cleaned = await new ShowdownBridge(() => contents).session();

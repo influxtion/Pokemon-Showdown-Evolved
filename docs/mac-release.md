@@ -4,7 +4,7 @@ This is a direct-download release, not a Mac App Store submission. Apple's notar
 
 ## Prepared in source
 
-- Version 1.0.0, stable existing app ID/profile, Electron 45.5.0.
+- Version 1.0.0, stable existing app ID/profile, Electron 45.7.0.
 - macOS 13 minimum; separate Apple Silicon/Intel DMG and ZIP targets.
 - Developer ID signing required, hardened runtime enabled, app/helper JIT entitlement only, automatic app notarization/stapling. Ad-hoc/disabled signing and missing notarization credentials fail the build.
 - Signed DMGs receive their own notarization and stapling, followed by Gatekeeper/ticket verification. ZIPs contain the already stapled app. macOS still uses manual app updates; no `latest-mac.yml` is published.
@@ -83,4 +83,4 @@ The cloud outage is understood and intentionally excluded from this repair task.
 
 The new privacy notice explains observed data flows and deletion controls. A private privacy contact and the cloud operator's retention/deletion arrangements still need owner-supplied facts before public marketing. Rights to branding/artwork also remain an owner/legal determination. Code changes cannot manufacture those facts or permissions.
 
-Sources: [Apple notarization](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution), [Developer ID](https://developer.apple.com/developer-id/), [Electron macOS minimum](https://www.electronjs.org/docs/latest/breaking-changes#removed-macos-12-support), [Electron 45.5.0](https://releases.electronjs.org/release/v45.5.0). Build hooks were also checked against the installed electron-builder 26.18.0 source.
+Sources: [Apple notarization](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution), [Developer ID](https://developer.apple.com/developer-id/), [Electron macOS minimum](https://www.electronjs.org/docs/latest/breaking-changes#removed-macos-12-support), [Electron 45.7.0](https://releases.electronjs.org/release/v45.5.0). Build hooks were also checked against the installed electron-builder 26.18.0 source.

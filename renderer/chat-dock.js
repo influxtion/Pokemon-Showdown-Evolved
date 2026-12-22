@@ -10,6 +10,9 @@ window.ChatDock = (() => {
   const KEY = 'chatDock.width';
   const DEFAULT_WIDTH = 320;
   const FOLDED_WIDTH = 40; // app/chat-dock.js
+  // The widest the column may be here, as in app/chat-dock.js.
+  const maxWidth = () => Math.max(280, Math.min(640, Math.floor(innerWidth * 0.4)));
+  let latest = null;
   let width = FOLDED_WIDTH;
   try {
     const saved = sessionStorage.getItem(KEY);
@@ -33,7 +36,8 @@ window.ChatDock = (() => {
   // Settings as getSettings returns them.
   function apply(settings) {
     if (!settings || typeof settings !== 'object') return;
-    const open = Number.isInteger(settings.chatDockWidth) ? settings.chatDockWidth : DEFAULT_WIDTH;
+    latest = settings;
+    const open = Math.min(maxWidth(), Number.isInteger(settings.chatDockWidth) ? settings.chatDockWidth : DEFAULT_WIDTH);
     setWidth(settings.chatDock === false ? 0 : settings.chatDockFolded === true ? FOLDED_WIDTH : open);
   }
 
@@ -86,7 +90,7 @@ window.ChatDock = (() => {
     main.append(column);
     new ResizeObserver(schedule).observe(column);
     new MutationObserver(schedule).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
-    addEventListener('resize', schedule);
+    addEventListener('resize', () => { apply(latest); schedule(); });
     schedule();
     window.desktop?.getSettings?.().then((result) => { if (result?.ok) apply(result.settings); }).catch(() => {});
     window.desktop?.onChatDockChange?.(apply);

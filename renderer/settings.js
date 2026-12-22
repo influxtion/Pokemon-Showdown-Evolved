@@ -60,15 +60,29 @@ function show(values) {
   controls.confirmOnClose.checked = values.confirmOnClose;
   controls.notifyMessages.checked = values.notifyMessages;
   controls.chatDock.checked = values.chatDock;
-  // A width saved outside these choices still shows; it is kept until another is picked.
-  if (![...controls.chatDockWidth.options].some((option) => option.value === String(values.chatDockWidth))) {
-    controls.chatDockWidth.add(new Option(`${values.chatDockWidth} px`, String(values.chatDockWidth)));
-  }
-  controls.chatDockWidth.value = String(values.chatDockWidth);
+  showDockWidth(values.chatDockWidth);
   controls.chatDockWidth.disabled = !values.chatDock;
   window.ChatDock?.apply(values);
   for (const key of Object.keys(homeLabels)) controls[key].value = String(values[key]);
 }
+
+// A width set by dragging the column shows as its own choice.
+function showDockWidth(value) {
+  const select = controls.chatDockWidth;
+  for (const option of [...select.options]) if (option.dataset.dragged) option.remove();
+  if (![...select.options].some((option) => option.value === String(value))) {
+    const option = new Option(`${value} px`, String(value));
+    option.dataset.dragged = 'true';
+    select.add(option);
+  }
+  select.value = String(value);
+}
+
+window.desktop.onChatDockChange?.((values) => {
+  if (!saved || !Number.isInteger(values?.chatDockWidth)) return;
+  saved = { ...saved, chatDockWidth: values.chatDockWidth, chatDockFolded: values.chatDockFolded };
+  showDockWidth(values.chatDockWidth);
+});
 
 function disableSettings(disabled) {
   for (const control of Object.values(controls)) control.disabled = disabled;

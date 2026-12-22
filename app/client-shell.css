@@ -29,3 +29,28 @@ html.sd-launcher-shell.sd-menu-community .mainmenu .menugroup:has(button[value="
 html.sd-launcher-shell.sd-menu-community .mainmenu p:has(> button[value="battles"]) {
   display: none !important;
 }
+
+/* Inherited by everything that scrolls; the default bars are grey. */
+html.sd-launcher-shell {
+  scrollbar-color: var(--sd-border-strong) transparent !important;
+}
+
+/* Pages the server sends as bare text, such as Friends before signing in. */
+html.sd-launcher-shell .ps-room[id^="room-view-"]:not(:has(*)) {
+  box-sizing: border-box !important;
+  padding: 24px !important;
+  background: var(--sd-app) !important;
+  color: var(--sd-text) !important;
+  font: 14px/1.5 "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif !important;
+}
+
+/* The credit is for Showdown's own background, which the app's replaces. */
+html.sd-launcher-shell .mainmenufooter .bgcredit {
+  display: none !important;
+}
+html.sd-launcher-shell .mainmenufooter > small {
+  display: inline-block !important;
+  padding: 5px 10px !important;
+  border-radius: 4px !important;
+  background: var(--sd-panel) !important;
+}

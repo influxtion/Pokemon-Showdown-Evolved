@@ -30,6 +30,7 @@
     "test:showdex:dock": "node scripts/test-desktop.js --showdex-dock-live",
     "test:replays:live": "node scripts/test-desktop.js --replay-review-live",
     "test:shell:live": "node scripts/test-desktop.js --shell-live",
+    "test:chat-dock:live": "node scripts/test-desktop.js --chat-dock-live",
     "test:practice": "node scripts/test-desktop.js --practice",
     "test:practice:showdex": "node scripts/test-desktop.js --practice --showdex",
     "pack:win:dir": "electron-builder --win --dir --x64 --publish never",
@@ -42,15 +43,16 @@
     "pack:linux": "electron-builder --linux --publish never -c.directories.output=out/linux"
   },
   "devDependencies": {
-    "electron": "45.5.0",
-    "electron-builder": "26.18.0"
+    "electron": "45.7.0",
+    "electron-builder": "26.18.1"
   },
   "dependencies": {
-    "electron-updater": "6.8.11",
+    "electron-updater": "6.8.12",
     "ws": "8.23.0"
   },
   "overrides": {
-    "minimatch@>=7 <11.0.1": "11.0.1"
+    "minimatch@>=7 <11.0.1": "11.0.1",
+    "semver@>=7 <7.8.6": "7.8.6"
   },
   "productName": "Pokemon Showdown Evolved"
 }

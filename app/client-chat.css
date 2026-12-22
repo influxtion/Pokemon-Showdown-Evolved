@@ -93,3 +93,130 @@ html.sd-launcher-shell .ps-room {
     font-style: normal !important;
   }
 }
+
+/* Chat rooms, in the chat column and as tabs: one dense line per message, edged in its speaker's
+   colour, with the time at the right. Battles have a chat of their own beside the field. The
+   names' colours come from the client as inline styles on <strong>. */
+html.sd-launcher-shell .ps-room:not(:has(> .battle)) {
+  .chat-log,
+  .userlist {
+    scrollbar-width: thin !important;
+    scrollbar-color: var(--sd-border-strong) transparent !important;
+  }
+  .message-log {
+    padding: 6px 0 !important;
+  }
+  .message-log > :not(.chat) {
+    margin-left: 12px !important;
+    margin-right: 12px !important;
+  }
+  .message-log > .chat {
+    position: relative !important;
+    margin: 0 0 1px !important;
+    padding: 3px 12px 4px 14px !important;
+    overflow-wrap: anywhere !important;
+  }
+  .message-log > .chat:nth-child(even):not(.highlighted, .mine, .revealed) {
+    background: color-mix(in srgb, var(--sd-accent) 7%, transparent) !important;
+  }
+  .message-log > .chat.mine:not(.highlighted) {
+    background: color-mix(in srgb, var(--sd-accent) 18%, transparent) !important;
+  }
+  .message-log > .chat > strong::before,
+  .message-log > .chat > em > i > strong::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 3px;
+    background: currentColor;
+  }
+  /* The client picks name colours for a white page: keep the hue, and bound the lightness. */
+  .message-log > .chat strong > :is(.username, small) {
+    color: oklch(from currentColor min(l, 0.52) c h) !important;
+  }
+  .message-log > .chat > small:first-child {
+    float: right !important;
+    margin: 1px 0 0 10px !important;
+    color: var(--sd-text-2) !important;
+    font-size: 11px !important;
+    font-variant-numeric: tabular-nums !important;
+    user-select: none !important;
+  }
+
+  /* Room HTML's own plain buttons (a poll's results) are otherwise painted grey. */
+  .message-log button:not(.button, .subtle, [style*="background"]) {
+    appearance: none !important;
+    border: 1px solid var(--sd-border-strong) !important;
+    border-radius: 4px !important;
+    background: var(--sd-input) !important;
+    color: var(--sd-text) !important;
+    cursor: pointer !important;
+  }
+
+  /* The box is the whole bar. Its first textarea, hidden off screen, only measures the text. */
+  .chat-log-add:has(.chatbox) {
+    padding: 0 !important;
+    background: var(--sd-input) !important;
+  }
+  .chat-log-add:has(.chatbox):focus-within {
+    box-shadow: inset 0 2px var(--sd-accent) !important;
+  }
+  .chatbox {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .chatbox label {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    clip-path: inset(50%) !important;
+  }
+  .chatbox textarea.textbox {
+    box-sizing: content-box !important;
+    width: calc(100% - 28px) !important;
+    margin: 0 !important;
+    padding: 11px 14px 10px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    line-height: 18px !important;
+    min-height: 18px !important;
+  }
+  .chatbox textarea.textbox:focus {
+    outline: none !important;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  html.sd-launcher-shell .ps-room:not(:has(> .battle)) {
+    .message-log > .chat strong > :is(.username, small) {
+      color: oklch(from currentColor max(l, 0.76) c h) !important;
+    }
+    .userlist .userbutton > :not(.group) {
+      filter: brightness(1.45) !important;
+    }
+  }
+}
+/* The app's corner style rounds the message list; here it meets the bars around it. */
+html.sd-launcher-shell:root .ps-room:not(:has(> .battle)) > :is(.chat-log, .tournament-wrapper) {
+  border-radius: 0 !important;
+}
+
+/* A room tab too narrow for a user list gets its count as a bar across the top, not over the chat. */
+html.sd-launcher-shell .ps-room:not(.sd-chat-docked):not(:has(> .battle)):has(> .userlist-minimized) {
+  > .userlist-minimized {
+    right: 0 !important;
+    width: auto !important;
+    height: 24px !important;
+    border-right: 0 !important;
+  }
+  > .tournament-wrapper,
+  > .chat-log {
+    top: 25px !important;
+  }
+  > .tournament-wrapper.active + .chat-log {
+    top: calc(25px + var(--sd-tour-bar-h)) !important;
+  }
+}

@@ -160,8 +160,9 @@ function readSession() {
       },
       popups: app.popups ? app.popups.length : 0,
       shell: capable,
-      // The room the chat dock shows (app/chat-dock.js); it has no tab of its own.
+      // The room the chat dock shows (app/chat-dock.js), and whether it was opened as a tab too.
       docked: window.__sdChatDock && typeof window.__sdChatDock.room === 'function' ? window.__sdChatDock.room() : '',
+      dockedTab: Boolean(window.__sdChatDock && typeof window.__sdChatDock.tab === 'function' && window.__sdChatDock.tab()),
     };
     // The rail replaces the client's tabs, so show one room at a time. Runtime flag only; the saved
     // layout preference is untouched.
@@ -365,6 +366,7 @@ function challenge(name, format) {
 }
 
 function join(roomid) {
+  window.__sdChatDock?.opened?.(roomid);
   app.joinRoom(roomid);
   app.focusRoom(roomid);
   return true;
@@ -380,6 +382,7 @@ function showMenu(tab) {
 
 function focusRoom(roomid) {
   if (!app.rooms[roomid]) return false;
+  window.__sdChatDock?.opened?.(roomid);
   if (window.__sdShowdexDock?.openPanel(roomid)) return true;
   app.focusRoom(roomid);
   return true;
@@ -391,6 +394,8 @@ function focusRoom(roomid) {
 function leaveRoom(roomid, forfeit) {
   const room = app.rooms[roomid];
   if (!room) return true;
+  // The chat dock's room only gives up its tab; it stays joined in the chat column.
+  if (window.__sdChatDock?.closeTab?.(roomid)) return true;
   const live = /^battle-/.test(roomid) && room.battle && (room.side || room.requireForfeit) &&
     !room.battleEnded && !room.expired && !room.battle.forfeitPending;
   if (live) {
@@ -2004,6 +2009,7 @@ function sanitizeSession(raw) {
     messages,
     shell: Boolean(raw.shell),
     docked: typeof raw.docked === 'string' && ROOM_ID.test(raw.docked) ? raw.docked : '',
+    dockedTab: Boolean(raw.dockedTab),
     connected: Boolean(raw.connected),
     current: typeof raw.current === 'string' && ROOM_ID.test(raw.current) ? raw.current : '',
     search: {

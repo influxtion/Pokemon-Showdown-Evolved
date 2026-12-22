@@ -21,6 +21,7 @@ const { CloudEngine, LocalEngine, MetamonEngine } = require('./practice-engines'
 const { PracticeView } = require('./practice-view');
 const { battleResizeScript, widthFromMessage } = require('./battle-resize');
 const chatDock = require('./chat-dock');
+const { chatRoomsScript } = require('./client-chat');
 const { pokemonFilterScript } = require('./pokemon-filter');
 const { PracticeTeams, FORMATS: TEAM_FORMATS } = require('./practice-teams');
 const { Logger } = require('./logging');
@@ -123,8 +124,16 @@ let dockKey = ''; // the options last sent to the client page
 let clientClear = false; // the client view is see-through, widened over a page for a popup
 
 const dockOn = () => Boolean(settings?.get('chatDock') && clientShell);
-const dockConfig = (mode, at) => chatDock.dockOptions({ mode, at, width: settings.get('chatDockWidth'),
-  room: settings.get('chatDockRoom'), folded: settings.get('chatDockFolded') });
+let dockDrag = null; // the column's width while its edge is dragged; saved when the drag ends
+const dockWidth = () => dockDrag ?? settings.get('chatDockWidth');
+function dockConfig(mode, at) {
+  let max = chatDock.maxWidth(win && !win.isDestroyed() ? win.getContentSize()[0] : 0);
+  // Over a practice battle: beside it, the battle keeps its room; under its log, the width is the log's.
+  const area = mode === 'only' && practiceView?.shown() ? practiceView.bounds : null;
+  if (area) max = Math.max(chatDock.MIN_WIDTH, Math.min(max, area.width - chatDock.BATTLE_MIN));
+  return chatDock.dockOptions({ mode, at, maxWidth: max, fixed: Boolean(area && practiceSlot?.y > 0), width: dockWidth(),
+    room: settings.get('chatDockRoom'), folded: settings.get('chatDockFolded') });
+}
 // Where a rectangle sits inside another, in the inner view's coordinates.
 const within = (outer, inner) => ({ x: inner.x - outer.x, y: inner.y - outer.y, width: inner.width, height: inner.height });
 const practiceDockScript = () => chatDock.chatDockScript(dockConfig(dockOn() ? 'reserve' : 'off'));
@@ -188,7 +197,7 @@ function refreshDock() {
   dockKey = '';
   placeClient();
   practiceView?.run(practiceDockScript());
-  if (win && !win.isDestroyed()) win.webContents.send('chat:changed', settings.snapshot());
+  if (win && !win.isDestroyed()) win.webContents.send('chat:changed', { ...settings.snapshot(), chatDockWidth: dockWidth() });
 }
 
 // The client and practice pages report on their console (see chatMessage in app/chat-dock.js).
@@ -199,6 +208,16 @@ function chatFromClient(text) {
     placeClient();
   } else if (message?.type === 'room' && message.room !== settings.get('chatDockRoom')) {
     try { settings.set('chatDockRoom', message.room); } catch { /* Kept for this session only. */ }
+  } else if (message?.type === 'open') {
+    // The client already shows the room; a launcher page gives way to the Showdown page.
+    if (!clientHost && !maintenance && win && !win.isDestroyed()) win.loadFile(path.join(RENDERER_DIR, 'play.html'));
+  } else if (message?.type === 'size') {
+    dockDrag = message.width;
+    refreshDock();
+  } else if (message?.type === 'width') {
+    dockDrag = null;
+    try { settings.set('chatDockWidth', message.width); } catch { dockDrag = message.width; /* Kept for this session only. */ }
+    refreshDock();
   } else if (message?.type === 'fold' && message.folded !== settings.get('chatDockFolded')) {
     try { settings.set('chatDockFolded', message.folded); } catch { /* The page folds anyway; it is just not kept. */ }
     refreshDock();
@@ -346,6 +365,7 @@ function ensureClient() {
     bridge.installTeamsView();
     bridge.installTeamEditor();
     contents.executeJavaScript(pokemonFilterScript()).catch(() => {});
+    contents.executeJavaScript(chatRoomsScript()).catch(() => {});
     dockKey = '';
     chatPopup = false;
     placeClient();
@@ -370,7 +390,10 @@ function ensureClient() {
     return { action: 'deny' };
   });
   contents.on('will-navigate', (event, url) => {
-    if (!isShowdownUrl(url)) {
+    // Showdown's other client has none of the controls the launcher drives.
+    if (isShowdownUrl(url) && parseUrl(url)?.pathname.startsWith('/newclient')) {
+      event.preventDefault();
+    } else if (!isShowdownUrl(url)) {
       event.preventDefault();
       openExternal(url);
     }
@@ -823,6 +846,9 @@ ipcMain.handle('showdown:session', async (event) => {
     clientShell = shell;
     refreshDock();
   }
+  // The page can't name its docked room before the dock is installed or while a launcher page
+  // loads; without this the room gets a tab for a moment.
+  if (!state.docked && dockOn()) state.docked = settings.get('chatDockRoom');
   return state;
 });
 

@@ -591,8 +591,8 @@ window.StatsActivity = (() => {
     });
     // Open rooms in the client's order. Teambuilder is a page tab, not a row, the client's
     // resources room gives way to the Info & Resources page (see update), and the room in the chat
-    // dock is always on screen, so it has no tab.
-    const docked = typeof session.docked === 'string' ? session.docked : '';
+    // dock has a tab only once it has been opened as one.
+    const docked = typeof session.docked === 'string' && !session.dockedTab ? session.docked : '';
     const rows = rooms.filter((r) => r.id !== 'teambuilder' && r.id !== RESOURCES_ROOM && (!docked || r.id !== docked)).map(roomRow);
     // Conversations and challenges, from the client's private message windows.
     const messages = (Array.isArray(session.messages) ? session.messages : []).map((m) => ({

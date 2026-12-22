@@ -14,6 +14,7 @@ const liveFile = process.argv.includes('--stats') ? 'stats-desktop.cjs'
   : process.argv.includes('--showdex-live') ? 'showdex-live.cjs'
   : process.argv.includes('--showdex-dock-live') ? 'showdex-dock-live.cjs'
   : process.argv.includes('--replay-review-live') ? 'replay-review-live.cjs'
+    : process.argv.includes('--chat-dock-live') ? 'chat-dock-live.cjs'
     : process.argv.includes('--shell-live') ? 'shell-live.cjs'
       : process.argv.includes('--practice') ? 'practice-desktop.cjs' : null;
 for (const file of liveFile ? [liveFile] : ['home-appearance-desktop.cjs', 'app-appearance-desktop.cjs', 'stats-desktop.cjs', 'updates-desktop.cjs', 'showdex-onboarding-desktop.cjs', 'daily-challenge-desktop.cjs', 'roster-desktop.cjs', 'desktop.cjs', 'replays-desktop.cjs', 'replay-import-desktop.cjs', 'replay-review-desktop.cjs', 'settings-desktop.cjs', 'security-desktop.cjs', 'friends-desktop.cjs', 'lifecycle-desktop.cjs', 'mac-lifecycle-desktop.cjs']) {

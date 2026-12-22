@@ -49,7 +49,7 @@ test('defaults, validation and all settings persist across restarts', (t) => {
     assert.equal(settings.set('chatDockRoom', bad), false, String(bad));
   }
   assert.equal(settings.set('chatDockRoom', 'help'), true);
-  for (const bad of [279, 481, 320.5, '320', null]) assert.equal(settings.set('chatDockWidth', bad), false, String(bad));
+  for (const bad of [279, 641, 320.5, '320', null]) assert.equal(settings.set('chatDockWidth', bad), false, String(bad));
   assert.equal(settings.set('chatDockWidth', 360), true);
   assert.equal(settings.set('chatDock', 'false'), false);
   assert.equal(settings.set('chatDock', false), true);

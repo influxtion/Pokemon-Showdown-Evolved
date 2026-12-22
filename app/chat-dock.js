@@ -18,11 +18,18 @@
 //             where, and main lays the client view, in 'only', over that space.
 // - 'off'     Docking disabled, or the launcher shell withdrawn: nothing is changed.
 //
+// The docked room can also be a tab. Opening it anywhere (Community, Home, a link) shows it on the
+// page like any room, and the column says so and offers other rooms meanwhile; it returns to the
+// column when another room is shown. Until it has been opened that way it has no tab.
+//
 // Pages report back on their console, as the battle resize handle does: the reserved space, an
-// open popup, and a room picked in the dock's header. Main parses those with chatMessage.
+// open popup, the column's width, and a room picked in its header or opened as a tab. Main parses
+// those with chatMessage.
 
 const MIN_WIDTH = 280;
-const MAX_WIDTH = 480;
+const MAX_WIDTH = 640;
+// The widest share of the window the column may take. renderer/chat-dock.js has the same rule.
+const MAX_SHARE = 0.4;
 const DEFAULT_WIDTH = 320;
 const DEFAULT_ROOM = 'lobby';
 // Folded, the column is a strip this wide with a button that opens it again.
@@ -36,6 +43,11 @@ const NOT_CHAT = new Set(['rooms', 'teambuilder', 'ladder', 'battles', 'resource
 
 function validWidth(value) {
   return Number.isInteger(value) && value >= MIN_WIDTH && value <= MAX_WIDTH;
+}
+
+// The widest column a window this wide allows.
+function maxWidth(windowWidth) {
+  return Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, Math.floor(windowWidth * MAX_SHARE) || MIN_WIDTH));
 }
 
 function validRoom(value) {
@@ -52,6 +64,9 @@ function validRect(rect) {
 //   sd-chat-slot:<x>,<y>,<width>,<height> | sd-chat-slot:none   space a battle view left free
 //   sd-chat-popup:1 | sd-chat-popup:0                              a client popup opened or closed
 //   sd-chat-room:<room id>                                         the room picked in the header
+//   sd-chat-open:<room id>                                         the docked room opened as a tab
+//   sd-chat-size:<px>                                              the width during a drag
+//   sd-chat-width:<px>                                             the width to keep
 //   sd-chat-fold:1 | sd-chat-fold:0                                the column folded or opened
 function chatMessage(text) {
   if (typeof text !== 'string' || text.length > 120) return null;
@@ -68,16 +83,25 @@ function chatMessage(text) {
   if (match) return { type: 'fold', folded: match[1] === '1' };
   match = /^sd-chat-room:(.+)$/.exec(text);
   if (match && validRoom(match[1])) return { type: 'room', room: match[1] };
+  match = /^sd-chat-open:(.+)$/.exec(text);
+  if (match && validRoom(match[1])) return { type: 'open', room: match[1] };
+  match = /^sd-chat-(size|width):(\d{3})$/.exec(text);
+  if (match && validWidth(Number(match[2]))) return { type: match[1], width: Number(match[2]) };
   return null;
 }
 
 // The options installChatDock takes, checked; anything invalid falls back to off or defaults.
 // `at` is where the chat stays in a view widened for a popup ('only'); without it the chat fills
-// the view.
-function dockOptions({ mode, width, room, at, folded } = {}) {
+// the view. `maxWidth` is the widest the column may be here; `fixed` means it can't be resized here.
+function dockOptions({ mode, width, room, at, folded, maxWidth: widest, fixed } = {}) {
+  const limit = validWidth(widest) ? widest : MAX_WIDTH;
   const options = {
     mode: MODES.includes(mode) ? mode : 'off',
-    width: validWidth(width) ? width : DEFAULT_WIDTH,
+    width: Math.min(validWidth(width) ? width : DEFAULT_WIDTH, limit),
+    minWidth: MIN_WIDTH,
+    maxWidth: limit,
+    defaultWidth: Math.min(DEFAULT_WIDTH, limit),
+    fixed: fixed === true,
     room: validRoom(room) ? room : DEFAULT_ROOM,
     battleMin: BATTLE_MIN,
     folded: folded === true,
@@ -109,7 +133,12 @@ function installChatDock(options) {
   let popupOpen = null;
   let corner = null;
   let strip = null;
+  let note = null;
+  let grip = null;
+  let dragging = false;
   let seen = 0;
+  // Rooms opened as pages since the client loaded; the docked room has a tab only if it is here.
+  const tabs = new Set();
   // Rooms joined for the dock once this page load; a room the player leaves is not rejoined.
   const joining = new Set();
 
@@ -140,21 +169,30 @@ function installChatDock(options) {
   function makeHead() {
     const node = document.createElement('div');
     node.className = 'sd-chat-head';
-    const label = document.createElement('label');
-    label.className = 'sd-chat-label';
-    label.textContent = 'Chat';
+    // The room's name is a tab that opens the room list.
+    const tab = document.createElement('label');
+    tab.className = 'sd-chat-tab';
     const select = document.createElement('select');
     select.className = 'sd-chat-pick';
     select.id = 'sd-chat-pick';
-    select.title = 'Room shown here';
-    label.htmlFor = select.id;
-    select.addEventListener('change', () => {
-      if (!/^[a-z0-9-]{1,80}$/.test(select.value)) return;
-      opts = Object.assign({}, opts, { room: select.value });
-      console.info('sd-chat-room:' + select.value);
-      headKey = '';
-      layout();
+    select.title = 'Choose a room';
+    select.setAttribute('aria-label', 'Room shown here');
+    tab.append(select);
+    select.addEventListener('change', () => pick(select.value));
+    // Opens and closes Showdown's own user list, which has no room to stay open here.
+    const users = document.createElement('button');
+    users.type = 'button';
+    users.className = 'sd-chat-users';
+    users.addEventListener('click', () => {
+      docked?.el.querySelector('.userlist-count')?.click();
+      renderUsers();
     });
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'sd-chat-open';
+    open.title = 'Open as a tab';
+    open.setAttribute('aria-label', 'Open as a tab');
+    open.addEventListener('click', openAsTab);
     const fold = document.createElement('button');
     fold.type = 'button';
     fold.className = 'sd-chat-fold';
@@ -162,15 +200,137 @@ function installChatDock(options) {
     fold.setAttribute('aria-label', 'Hide the chat');
     fold.textContent = '\u203A';
     fold.addEventListener('click', () => setFolded(true));
-    const join = document.createElement('button');
-    join.type = 'button';
-    join.className = 'sd-chat-join';
-    join.textContent = 'Join';
-    join.hidden = true;
-    join.addEventListener('click', () => {
-      if (window.app && typeof app.joinRoom === 'function') app.joinRoom(opts.room);
+    node.append(tab, users, open, fold);
+    document.body.append(node);
+    return node;
+  }
+
+  function renderUsers() {
+    const button = head.querySelector('.sd-chat-users');
+    const count = docked && docked.userCount ? Math.max(docked.userCount.users || 0, docked.userCount.globalUsers || 0) : 0;
+    button.hidden = !count;
+    if (!count) return;
+    const shown = Boolean(docked.el.querySelector('.userlist-maximized'));
+    const key = count + ' ' + shown;
+    if (button.dataset.key === key) return;
+    button.dataset.key = key;
+    button.textContent = count.toLocaleString();
+    button.title = (shown ? 'Hide' : 'Show') + ' the ' + count.toLocaleString() + (count === 1 ? ' user' : ' users') + ' here';
+    button.setAttribute('aria-label', button.title);
+    button.setAttribute('aria-expanded', String(shown));
+  }
+
+  // Shows another room in the column, joining it if needed. A joined room had a tab, and keeps it.
+  function pick(id) {
+    if (!/^[a-z0-9-]{1,80}$/.test(id) || id === opts.room) return;
+    if (window.app && app.rooms && app.rooms[id]) tabs.add(id);
+    joining.delete(id);
+    opts = Object.assign({}, opts, { room: id });
+    console.info('sd-chat-room:' + id);
+    headKey = '';
+    layout();
+  }
+
+  const onPage = () => Boolean(opts.mode === 'host' && window.app && app.curRoom && app.curRoom.id === opts.room);
+
+  function openAsTab() {
+    if (!window.app || !app.rooms || !app.rooms[opts.room]) return;
+    tabs.add(opts.room);
+    app.focusRoom(opts.room);
+    // On a launcher page, main opens the Showdown page to show it.
+    if (opts.mode !== 'host') console.info('sd-chat-open:' + opts.room);
+  }
+
+  // The docked room gives up its tab and stays in the column. False for any other room, which
+  // closes by leaving it.
+  function closeTab(id) {
+    if (!live() || id !== opts.room || !window.app || !isChat(app.rooms[id])) return false;
+    tabs.delete(id);
+    if (app.curRoom && app.curRoom.id === id) {
+      app.focusRoom(previous && previous.id !== id && app.rooms[previous.id] === previous ? previous.id : '');
+    }
+    layout();
+    return true;
+  }
+
+  // Fills the column when the room can't: it is open on the page, or not joined.
+  function renderNote(open, joined) {
+    if (!note) {
+      note = document.createElement('div');
+      note.className = 'sd-chat-note';
+      const text = document.createElement('p');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'sd-chat-note-action';
+      button.addEventListener('click', () => {
+        if (onPage()) closeTab(opts.room);
+        else if (window.app && typeof app.addRoom === 'function') { app.addRoom(opts.room); layout(); }
+      });
+      note.append(text, button);
+      document.body.append(note);
+    }
+    const room = window.app && app.rooms && app.rooms[opts.room];
+    const name = (room && room.title) || roomName(opts.room);
+    const text = open ? name + ' is open in its own tab.' : 'You are not in ' + name + '.';
+    if (note.querySelector('p').textContent !== text) {
+      note.querySelector('p').textContent = text;
+      note.querySelector('button').textContent = open ? 'Move it back here' : 'Join ' + name;
+    }
+    note.hidden = opts.folded || (!open && joined);
+  }
+
+  // The widest the column may be now: beside a battle, the field and its log keep their room.
+  function widest() {
+    const room = opts.mode === 'host' && battleRoom() ? innerWidth - opts.battleMin : opts.maxWidth;
+    return Math.max(opts.minWidth, Math.min(opts.maxWidth, room));
+  }
+
+  function resizeTo(value) {
+    const width = Math.round(Math.min(widest(), Math.max(opts.minWidth, value)));
+    if (width === opts.width) return;
+    opts = Object.assign({}, opts, { width });
+    console.info('sd-chat-size:' + width);
+    layout();
+  }
+
+  const keepWidth = () => console.info('sd-chat-width:' + opts.width);
+
+  // Dragged by screen position: on launcher pages the view itself moves as the column grows.
+  function makeGrip() {
+    const node = document.createElement('div');
+    node.className = 'sd-chat-grip';
+    node.title = 'Drag to resize. Double-click to reset.';
+    node.tabIndex = 0;
+    node.setAttribute('role', 'separator');
+    node.setAttribute('aria-orientation', 'vertical');
+    node.setAttribute('aria-label', 'Chat width');
+    node.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 || dragging) return;
+      event.preventDefault();
+      node.setPointerCapture(event.pointerId);
+      const from = event.screenX;
+      const width = opts.width;
+      dragging = true;
+      root.classList.add('sd-chat-resizing');
+      const move = (e) => resizeTo(width + from - e.screenX);
+      const end = () => {
+        for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) node.removeEventListener(type, end);
+        node.removeEventListener('pointermove', move);
+        dragging = false;
+        root.classList.remove('sd-chat-resizing');
+        if (opts.width !== width) keepWidth();
+      };
+      node.addEventListener('pointermove', move);
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) node.addEventListener(type, end);
     });
-    node.append(label, select, join, fold);
+    node.addEventListener('dblclick', () => { resizeTo(opts.defaultWidth); keepWidth(); });
+    node.addEventListener('keydown', (event) => {
+      const to = { ArrowLeft: opts.width + 16, ArrowRight: opts.width - 16, Home: opts.minWidth, End: opts.maxWidth }[event.key];
+      if (to === undefined) return;
+      event.preventDefault();
+      resizeTo(to);
+      keepWidth();
+    });
     document.body.append(node);
     return node;
   }
@@ -197,7 +357,10 @@ function installChatDock(options) {
     return node;
   }
 
-  const messages = () => (docked ? docked.el.querySelectorAll('.chat-log .chat').length : 0);
+  function messages() {
+    const room = window.app && app.rooms && app.rooms[opts.room];
+    return isChat(room) ? room.el.querySelectorAll('.chat-log .chat').length : 0;
+  }
 
   function setFolded(folded) {
     if (opts.folded === folded) return;
@@ -218,31 +381,41 @@ function installChatDock(options) {
     return node;
   }
 
-  // The header lists the joined chat rooms; a room that is not joined yet offers Join.
-  function renderHead() {
+  const roomId = (title) => String(title || '').toLowerCase().replace(/[^a-z0-9-]+/g, '');
+  // The server's public room list, once the client has it: busiest first.
+  const directory = () => ((window.app && app.roomsData && app.roomsData.chat) || [])
+    .map((room) => ({ id: roomId(room.title), title: String(room.title || ''), users: Number(room.userCount) || 0 }))
+    .filter((room) => /^[a-z0-9-]{1,80}$/.test(room.id)).sort((a, b) => b.users - a.users);
+  const roomName = (id) => (directory().find((room) => room.id === id) || {}).title || id.charAt(0).toUpperCase() + id.slice(1);
+
+  // The header lists the joined chat rooms, then the others, which join when picked.
+  function renderHead(open) {
     if (!head) head = makeHead();
-    const rooms = chatRooms();
+    const rooms = chatRooms().map((room) => ({ id: room.id, title: room.title || room.id }));
     const joined = rooms.some((room) => room.id === opts.room);
-    const key = JSON.stringify([opts.room, joined, rooms.map((room) => [room.id, room.title])]);
-    if (key === headKey) return;
-    headKey = key;
+    const others = directory().filter((room) => !rooms.some((mine) => mine.id === room.id));
+    if (!joined && !others.some((room) => room.id === opts.room)) others.unshift({ id: opts.room, title: roomName(opts.room) });
+    head.querySelector('.sd-chat-open').hidden = !joined || open;
+    const key = JSON.stringify([opts.room, rooms, others.map((room) => room.id)]);
+    if (key === headKey) return joined;
     const select = head.querySelector('select');
-    const options = rooms.map((room) => {
-      const option = document.createElement('option');
-      option.value = room.id;
-      option.textContent = room.title || room.id;
-      return option;
-    });
-    if (!joined) {
-      const option = document.createElement('option');
-      option.value = opts.room;
-      option.textContent = opts.room + ' (not joined)';
-      options.unshift(option);
-    }
-    select.replaceChildren(...options);
+    // Rebuilding the list would close it under the player.
+    if (headKey && document.activeElement === select && select.value === opts.room && joined) return joined;
+    headKey = key;
+    const group = (label, list) => {
+      const node = document.createElement('optgroup');
+      node.label = label;
+      node.append(...list.map((room) => {
+        const option = document.createElement('option');
+        option.value = room.id;
+        option.textContent = room.title;
+        return option;
+      }));
+      return node;
+    };
+    select.replaceChildren(...[['Your rooms', rooms], ['Join a room', others]].filter(([, list]) => list.length).map(([label, list]) => group(label, list)));
     select.value = opts.room;
-    head.querySelector('.sd-chat-join').hidden = joined;
-    head.classList.toggle('sd-chat-head--missing', !joined);
+    return joined;
   }
 
   function undock() {
@@ -250,7 +423,29 @@ function installChatDock(options) {
     docked.el.classList.remove('sd-chat-docked');
     // Showdown's single-room mode shows only the current room; put this one back the same way.
     if (window.app && app.curRoom !== docked) docked.el.style.display = 'none';
+    fit(docked);
     docked = null;
+  }
+
+  // After moving between the column and the page: lay the room out for its new width, at the
+  // newest message.
+  function fit(room) {
+    if (typeof room.updateLayout === 'function') room.updateLayout();
+    const log = room.el.querySelector('.chat-log');
+    if (log) log.scrollTop = log.scrollHeight;
+  }
+
+  // Lay out in the same task as a room change, so no frame shows the old arrangement.
+  function followFocus() {
+    if (!window.app || typeof app.focusRoom !== 'function' || app.focusRoom.sdChatDock) return;
+    const original = app.focusRoom;
+    const focusRoom = function (...args) {
+      const result = original.apply(this, args);
+      layout();
+      return result;
+    };
+    focusRoom.sdChatDock = true;
+    app.focusRoom = focusRoom;
   }
 
   // Popups opened before the view widened were placed for the narrow view; keep them by the chat.
@@ -272,6 +467,7 @@ function installChatDock(options) {
   }
 
   function layout() {
+    if (!practice) followFocus();
     const mode = live() ? opts.mode : 'off';
     const width = innerWidth;
     const height = innerHeight;
@@ -329,26 +525,34 @@ function installChatDock(options) {
       app.addRoom(opts.room);
     }
     const room = hosting && window.app && app.rooms ? app.rooms[opts.room] : null;
-    const next = hosting && isChat(room) ? room : null;
+    const chat = isChat(room) ? room : null;
+    // Current on the Showdown page, the room fills the page like any other and leaves the column.
+    const open = mode === 'host' && isChat(room) && app.curRoom === room;
+    if (open) tabs.add(opts.room);
+    const next = hosting && !open && isChat(room) ? room : null;
     if (docked !== next) undock();
-    if (window.app && app.curRoom && app.curRoom !== next) previous = app.curRoom;
-    // The docked room never fills the page as well: go back to the room shown before it.
-    if (mode === 'host' && next && app.curRoom === next && typeof app.focusRoom === 'function') {
-      const back = previous && app.rooms[previous.id] === previous ? previous.id : '';
-      app.focusRoom(back);
-    }
+    // Room banners are drawn for a full page; shrink them to fit.
+    root.style.setProperty('--sd-chat-intro', String(slot ? Math.min(1, Math.max(0.55, (slot.width - 34) / 460)).toFixed(3) : 1));
+    if (window.app && app.curRoom && app.curRoom.id !== opts.room) previous = app.curRoom;
     if (!hosting || !slot) {
       if (head) head.hidden = true;
+      if (note) note.hidden = true;
+      if (grip) grip.hidden = true;
       if (strip) strip.hidden = true;
       if (backdrop) backdrop.hidden = true;
       return;
     }
-    renderHead();
+    const joined = renderHead(open);
     head.hidden = opts.folded;
+    renderNote(open, joined);
+    if (!grip) grip = makeGrip();
+    // Under a battle log the chat takes the log's width instead.
+    grip.hidden = opts.folded || opts.fixed || arrangement === 'stack';
+    for (const [name, value] of [['now', opts.width], ['min', opts.minWidth], ['max', widest()]]) grip.setAttribute('aria-value' + name, value);
     if (!strip) strip = makeStrip();
     strip.hidden = !opts.folded;
-    if (opts.folded) strip.querySelector('.sd-chat-strip-dot').hidden = messages() <= seen;
-    else seen = messages();
+    if (opts.folded) strip.querySelector('.sd-chat-strip-dot').hidden = open || messages() <= seen;
+    if (open || !opts.folded) seen = messages();
     root.style.setProperty('--sd-slot-x', slot.x + 'px');
     root.style.setProperty('--sd-slot-y', slot.y + 'px');
     root.style.setProperty('--sd-slot-w', slot.width + 'px');
@@ -356,7 +560,7 @@ function installChatDock(options) {
     if (next && docked !== next) {
       docked = next;
       docked.el.classList.add('sd-chat-docked');
-      if (typeof docked.updateLayout === 'function') docked.updateLayout();
+      fit(docked);
     }
 
     if (mode === 'only') {
@@ -373,21 +577,30 @@ function installChatDock(options) {
       popupOpen = null;
       if (backdrop) backdrop.hidden = true;
     }
+    renderUsers();
+    const name = (chat && chat.title) || roomName(opts.room);
+    const label = strip.querySelector('.sd-chat-strip-label');
+    if (label.textContent !== name) label.textContent = name;
     corner = { x: slot.x, y: slot.y };
   }
 
   function set(next) {
-    opts = next;
+    // Main's copy of the width trails a drag by a moment.
+    opts = dragging ? Object.assign({}, next, { width: opts.width }) : next;
     headKey = '';
     layout();
   }
 
-  // The room docked while docking is on, so the launcher can leave it out of the tab strip.
+  // The room docked while docking is on, and whether it has a tab as well.
   function room() {
     return live() && opts.mode !== 'reserve' ? opts.room : '';
   }
 
-  window.__sdChatDock = { set, room, layout };
+  const tab = () => tabs.has(opts.room) || onPage();
+  // The launcher opened a room by its tab or a link to it.
+  const opened = (id) => { tabs.add(id); };
+
+  window.__sdChatDock = { set, room, tab, opened, closeTab, layout };
   addEventListener('resize', layout);
   setInterval(layout, 250);
   layout();
@@ -401,6 +614,6 @@ function chatDockScript(options) {
 }
 
 module.exports = {
-  MIN_WIDTH, MAX_WIDTH, DEFAULT_WIDTH, DEFAULT_ROOM, BATTLE_MIN, FOLDED_WIDTH,
-  validWidth, validRoom, validRect, chatMessage, dockOptions, chatDockScript, installChatDock,
+  MIN_WIDTH, MAX_WIDTH, MAX_SHARE, DEFAULT_WIDTH, DEFAULT_ROOM, BATTLE_MIN, FOLDED_WIDTH,
+  validWidth, maxWidth, validRoom, validRect, chatMessage, dockOptions, chatDockScript, installChatDock,
 };

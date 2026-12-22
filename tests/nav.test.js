@@ -528,6 +528,15 @@ test('rooms follow the page tabs in the client order', async () => {
     ['Home', 'Teambuilder', 'Lobby', 'Ladder', 'Battles', 'Tournaments', 'Alice vs. Bob']);
 });
 
+test('the chat dock room has a tab only once it has been opened as one', async () => {
+  const rooms = [chat('lobby', 'Lobby'), chat('help', 'Help')];
+  for (const [extra, titles] of [[{ docked: 'lobby' }, ['Home', 'Help']], [{ docked: 'lobby', dockedTab: true }, ['Home', 'Lobby', 'Help']]]) {
+    const h = harness([session(rooms, extra)]);
+    await h.settle();
+    assert.deepEqual(h.nav.rooms.children.map((r) => h.title(r)), titles);
+  }
+});
+
 test('clicking a row focuses and opens play', async () => {
   const off = harness([session([chat('lobby', 'Lobby')])]);
   await off.settle();
