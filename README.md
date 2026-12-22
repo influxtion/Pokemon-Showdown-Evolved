@@ -14,7 +14,7 @@ Version **1.0.0** is being prepared and has not been published yet. The planned 
 
 [![Pokemon Showdown Evolved classic Home in light mode, with Daily Rival Challenge, battle setup, news, and chat rooms](assets/readme/home-light.png)](assets/readme/home-light.png)
 
-The classic Home layout in light mode, with the Evolved sidebar, Sunrise Ocean background, and Daily Rival Challenge. Captured from the running app in an isolated guest profile on November 20, 2026. Click the image to view it at full resolution. [See a Foul Play battle with Showdex](assets/readme/battle.png).
+The classic Home layout in light mode, with the Evolved sidebar, Sunrise Ocean background, and Daily Rival Challenge. Captured from the running app in an isolated guest profile on December 22, 2026. Click the image to view it at full resolution. [See a Foul Play battle with Showdex](assets/readme/battle.png).
 
 ## Features
 
