@@ -32,22 +32,44 @@ function childEnvironment() {
 // with teams need both teams from the player.
 const SIMPLE = { local: true, search: false, difficulty: 'easy', kind: 'Rule-based bot', formats: [FORMAT] };
 const SEARCH = { local: false, search: true, kind: 'Search bot' };
+// `name` and `avatar` are the trainer the player meets, in the app and in the battle; `model` is what
+// actually plays. `account` (search bots) is the name the inference worker knows itself by.
 const OPPONENTS = Object.freeze({
-  foulplay: Object.freeze({ ...BOTS.foulplay, ...SEARCH, difficulty: 'hard', formats: BOTS.foulplay.formats,
-    description: 'Searches possible futures every turn, guessing what your team could be holding.' }),
-  'foulplay-medium': Object.freeze({ ...BOTS['foulplay-medium'], ...SEARCH, difficulty: 'medium', formats: BOTS.foulplay.formats,
-    description: 'Foul Play with less time to think. Plays well, but does not always find the best move.' }),
-  'foulplay-casual': Object.freeze({ ...BOTS['foulplay-casual'], ...SEARCH, difficulty: 'medium', formats: BOTS.foulplay.formats,
-    description: 'Foul Play on a quick read. Settles on one guess about your team and sometimes plays its second choice.' }),
-  metamon: Object.freeze({ id: 'metamon', name: 'Metamon', account: 'Metamon', local: false, search: true, difficulty: 'hard', kind: 'Learned bot', formats: ['gen9ou'], description: 'Kakuna, a trained Metamon policy. Plays on the cloud server or this computer after an optional download.' }),
-  heuristic: Object.freeze({ ...LOCAL_BOTS.heuristic, ...SIMPLE }),
-  greedy: Object.freeze({ ...LOCAL_BOTS.greedy, ...SIMPLE }),
-  random: Object.freeze({ ...LOCAL_BOTS.random, ...SIMPLE }),
+  foulplay: Object.freeze({ ...BOTS.foulplay, ...SEARCH, name: 'Red', avatar: 'red', model: 'Foul Play', difficulty: 'hard',
+    description: '“...” Red says nothing, and has already pictured the next few turns. Runs on Foul Play at full strength.' }),
+  'foulplay-medium': Object.freeze({ ...BOTS['foulplay-medium'], ...SEARCH, name: 'Cynthia', avatar: 'cynthia', model: 'Foul Play Medium', difficulty: 'medium',
+    description: 'Calm, prepared and very polite about knocking out your team. Runs on Foul Play with less time to think.' }),
+  'foulplay-casual': Object.freeze({ ...BOTS['foulplay-casual'], ...SEARCH, name: 'Blue', avatar: 'blue', model: 'Foul Play Casual', difficulty: 'medium',
+    description: 'Smell ya later! Makes one guess about your team and is sure it’s right. Runs on Foul Play on a quick read.' }),
+  metamon: Object.freeze({ ...BOTS.metamon, name: 'N', avatar: 'n', model: 'Metamon', local: false, search: true, difficulty: 'hard', kind: 'Learned bot',
+    description: 'Hears what your Pokémon are saying. Never calculates, just knows. Runs on Metamon’s trained Kakuna model.' }),
+  heuristic: Object.freeze({ ...LOCAL_BOTS.heuristic, ...SIMPLE, name: 'Brock', avatar: 'brock', model: 'Heuristic',
+    description: 'Rock-solid basics. Sets hazards, heals on time and leaves bad matchups. A simple bot that follows rules.' }),
+  greedy: Object.freeze({ ...LOCAL_BOTS.greedy, ...SIMPLE, name: 'Barry', avatar: 'barry', model: 'Greedy',
+    description: 'Too impatient to switch, and will fine you for being slow. A simple bot that always picks the biggest hit.' }),
+  random: Object.freeze({ ...LOCAL_BOTS.random, ...SIMPLE, name: 'Youngster Joey', avatar: 'youngster', model: 'Random',
+    description: 'His Rattata is in the top percentage. His decisions aren’t. A simple bot that picks moves at random.' }),
 });
 // The page has no computation setting; Foul Play uses the most the server allows.
 const DEFAULT_PRESET = 'full';
 
 const HUMAN = 'Player';
+
+// Workers, including ones already deployed, find their side by a fixed account name, so frames for
+// them carry that name instead of the trainer's. Only lines that name a user are touched: a Pokémon
+// nicknamed "Red" or a chat message stays as it is.
+function engineFrame(text, name, account) {
+  return text.split('\n').map(line => {
+    const parts = line.split('|');
+    if (parts[1] === 'player' && parts[3] === name) parts[3] = account;
+    else if (parts[1] === 'win' && parts[2] === name) parts[2] = account;
+    else if (['j', 'J', 'join', 'l', 'L', 'leave'].includes(parts[1]) && parts[2]?.slice(1) === name) parts[2] = parts[2][0] + account;
+    else if (parts[1] === 'title') return line === `|title|${HUMAN} vs. ${name}` ? `|title|${HUMAN} vs. ${account}` : line;
+    else if (parts[1] === 'request') return line.replace(`"side":{"name":${JSON.stringify(name)},`, () => `"side":{"name":${JSON.stringify(account)},`);
+    else return line;
+    return parts.join('|');
+  }).join('\n');
+}
 const ERRORS = Object.freeze({
   missing: 'The practice battle server is not installed.',
   start: 'Practice could not start. Stop and try again.',
@@ -121,7 +143,7 @@ class PracticeSession extends EventEmitter {
   status() {
     return { installed: this.installed(), state: this.state, dailyChallenge: this.dailyChallenge, opponent: this.bot.id, format: this.format, engine: this.engine,
       threads: this.threads, queue: this.queue ? { position: this.queue.position, waiting: this.queue.waiting } : null,
-      opponents: Object.values(OPPONENTS).map(bot => ({ id: bot.id, name: bot.name, local: bot.local, search: bot.search,
+      opponents: Object.values(OPPONENTS).map(bot => ({ id: bot.id, name: bot.name, avatar: bot.avatar, model: bot.model, local: bot.local, search: bot.search,
         difficulty: bot.difficulty, kind: bot.kind, formats: bot.formats, description: bot.description })),
       error: this.error, preset: this.preset, battle: this.battle };
   }
@@ -151,7 +173,7 @@ class PracticeSession extends EventEmitter {
       state: 'starting', error: '', battle: null,
       teams: withTeams ? { player: teams.player, bot: teams.bot, botExport: teams.botExport } : null });
     this.reset();
-    this.connection = { token: crypto.randomBytes(32).toString('hex'), human: HUMAN, bot: this.bot.account, port: null, format,
+    this.connection = { token: crypto.randomBytes(32).toString('hex'), human: HUMAN, bot: this.bot.name, port: null, format,
       ...(withTeams ? { team: teams.player } : {}) };
     this.changed();
     this.timer = setTimeout(() => this.fail('timeout', generation), this.timeoutMs);
@@ -316,6 +338,8 @@ class PracticeSession extends EventEmitter {
           if (text.split('\n').some(line => line.startsWith(`|updateuser| ${bot}|1|`))) {
             named = true;
             clearTimeout(deadline);
+            // Before any battle, so the battle shows the trainer's sprite.
+            socket.send(`|/avatar ${this.bot.avatar},1`);
             resolve();
           }
           return;
@@ -336,8 +360,8 @@ class PracticeSession extends EventEmitter {
     if (!lines[0].startsWith('>')) {
       for (const line of lines) {
         const parts = line.split('|');
-        // |pm| Player| FoulPlay|/challenge gen9randombattle|gen9randombattle|...
-        if (parts.length >= 6 && parts[1] === 'pm' && toId(parts[2]) === toId(HUMAN) && toId(parts[3]) === toId(this.bot.account) &&
+        // |pm| Player| Red|/challenge gen9randombattle|gen9randombattle|...
+        if (parts.length >= 6 && parts[1] === 'pm' && toId(parts[2]) === toId(HUMAN) && toId(parts[3]) === toId(this.bot.name) &&
             parts[4] === `/challenge ${this.format}` && parts[5] === this.format && (!this.battle || (this.battle.finished && !this.dailyChallenge))) {
           this.simulator.send(`|/utm ${this.teams ? this.teams.bot : 'null'}`);
           this.simulator.send(`|/accept ${HUMAN}`);
@@ -356,7 +380,7 @@ class PracticeSession extends EventEmitter {
       this.battle = { room, turn: 0, thinking: false, finished: false };
     }
     if (room !== this.room || !this.forwarding) return;
-    this.inference?.send(text);
+    this.inference?.send(this.bot.account ? engineFrame(text, this.bot.name, this.bot.account) : text);
     let changed = false;
     for (const line of lines) {
       if (line.startsWith('|turn|')) {
@@ -427,4 +451,4 @@ class PracticeSession extends EventEmitter {
   }
 }
 
-module.exports = { PracticeSession, ERRORS, OPPONENTS, childEnvironment };
+module.exports = { PracticeSession, ERRORS, OPPONENTS, engineFrame, childEnvironment };

@@ -10,7 +10,8 @@
   // OU brings the player's packed team; Random Battle has none.
   const format = hosted ? 'gen9randombattle' : query.get('format') || 'gen9randombattle';
   const team = hosted ? '' : query.get('team') || '';
-  const guest = /^[a-z][a-z0-9]{2,17}$/i;
+  // Bots use trainer names, such as "N" and "Youngster Joey".
+  const guest = /^[a-z](?:[a-z0-9 ]{0,16}[a-z0-9])?$/i;
   const state = document.documentElement.dataset;
   state.practiceState = 'connecting';
   if (!/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535 ||

@@ -172,9 +172,9 @@ Launcher pages ask main for a snapshot. Main runs `readClient()` inside the clie
 
 ## 4. Feature details
 
-### Daily Bot Gauntlet Challenge
+### Daily Rival Challenge
 
-Home includes a compact cobalt Daily Bot Gauntlet Challenge strip in both layouts, with a yellow flame tile, highlighted active streak, remaining attempts, a Play daily action, and a Details link to Bots. The fuller challenge panel on Bots holds rules, best streak and total clears, and can also start or resume a daily attempt. Win one Gen 9 Random Battle against Foul Play Casual in at most three attempts per UTC calendar day. A clear adds exactly one day to the streak and locks further daily play until 00:00 UTC. Missing a day or finishing all three attempts without a win resets the current streak; personal best and total daily clears remain. Ordinary practice does not count and remains available.
+Home includes a compact cobalt Daily Rival Challenge strip in both layouts, with a yellow flame tile, highlighted active streak, remaining attempts, a Play daily action, and a Details link to Bots. The fuller challenge panel on Bots holds rules, best streak and total clears, and can also start or resume a daily attempt. Win one Gen 9 Random Battle against Foul Play Casual in at most three attempts per UTC calendar day. A clear adds exactly one day to the streak and locks further daily play until 00:00 UTC. Missing a day or finishing all three attempts without a win resets the current streak; personal best and total daily clears remain. Ordinary practice does not count and remains available.
 
 The card offers Start challenge or Return to challenge, remaining attempts, current/best streak, lifetime clears, and the rules. Daily battles use the existing battle tab, with a guarded daily retry after a loss. Each retry starts a fresh session and random teams. Finish before midnight UTC: a late result cannot clear either the expired challenge or the next day's challenge. Ties and deliberate exits from active battles consume an attempt; cancelling setup or a detected runtime/engine failure refunds it. The app cannot resume a simulator after restart: an interrupted active attempt counts, while interrupted setup is refunded.
 
@@ -270,7 +270,7 @@ Verification: `tests/pokemon-filter.test.js` (15 tests), and `npm run test:pokem
 
 ### Practice
 
-- **Opponents:** Gen 9 Random Battle and OU on a private simulator the app starts on the player's computer. The Bots page has format tabs (**Random Battle**, **OU**) and one collapsible group per difficulty, hardest first: **Hard** (Foul Play), **Medium** (Foul Play Medium, Foul Play Casual) and **Easy** (Heuristic, Greedy, Random). The weaker levels are Random Battle only. The OU tab lists Foul Play only. Every card is the same size: icon and name, type and formats, a description and its own **Play** button. Nothing on the page says "unrated"; practice never touches the online account.
+- **Opponents:** Gen 9 Random Battle and OU on a private simulator the app starts on the player's computer. The Bots page has format tabs (**Random Battle**, **OU**) and one collapsible group per difficulty, hardest first: **Hard** (Foul Play), **Medium** (Foul Play Medium, Foul Play Casual) and **Easy** (Heuristic, Greedy, Random). The weaker levels are Random Battle only. The OU tab lists Foul Play only. Every card shows a trainer: sprite and name, model, type and formats, a description and its own **Play** button. Nothing on the page says "unrated"; practice never touches the online account.
 - **Where the bots run:** the simple bots run inside the app, offline ([bots.md](bots.md#simple-bots-appsimple-botsjs)). Foul Play, at every level, always runs on the cloud server, with nothing to install; only its cards show the server's state (online, busy, unreachable).
 - **OU teams:** above the Hard group, a **Teams** section has two equal slots, **Your team** and **Foul Play's team**. Each takes an OU team from the Teambuilder (**My teams**) or a pasted export (**Paste a team**); the same team can go on both sides. There are no built-in or sample teams. Both teams are checked with the practice simulator's validator as they are chosen; Play stays disabled until both are legal, and an illegal or unreadable team shows the reason under its slot. The page remembers the last Teambuilder teams chosen; pasted teams are not saved. **New battle** keeps both teams. Teams are used for the game only, never kept or logged ([bots.md](bots.md#ou)).
 - **No computation setting:** Foul Play always asks for the **Full** preset and gets what the server allows (currently 2 threads). The presets only ever set search threads, not strength, so the page no longer offers them.
@@ -696,9 +696,9 @@ layouts use 32 px between major columns and 28 px between the lower panels.
 Panel padding was then reduced at the owner's request: the battle panel uses
 18–20 px, news and room rows use 8–16 px, and Friends uses 12–16 px. These
 tighter interiors retain the wider gaps between boxes in both spacing modes.
-Only the gap below Daily Bot Gauntlet Challenge is tighter at 20 px in Relaxed and Airy;
+Only the gap below Daily Rival Challenge is tighter at 20 px in Relaxed and Airy;
 the other panel gaps retain their chosen spacing.
-The top inset above Daily Bot Gauntlet Challenge is also 20 px at both desktop widths.
+The top inset above Daily Rival Challenge is also 20 px at both desktop widths.
 
 The preview has no launcher preload or account session and performs no
 matchmaking, bot startup, or external navigation. Artwork includes the
@@ -713,7 +713,7 @@ minimum-size overflow checks, and format/search/cancel interactions. Generated
 pages and captures are in ignored `out/home-themes/`. This remains a design
 preview, not verification of a production Home implementation.
 
-Daily Bot Gauntlet Challenge was removed from the preview's sample news at the owner's
+Daily Rival Challenge was removed from the preview's sample news at the owner's
 request; the dedicated daily strip remains.
 
 ### Showdown background feasibility (November 19, 2026)
@@ -778,7 +778,7 @@ columns, 64 px between panel rows, and 56 px between Chat rooms and Friends.
 Airy uses 104/80/72 px respectively. The small-window horizontal gaps are
 48/40 px in Relaxed and 64/56 px in Airy. Shortcut tiles have 24 px gaps in
 Relaxed and 32 px in Airy. Outer padding and panel interiors stay unchanged;
-the gaps above and below Daily Bot Gauntlet Challenge remain 20 px, verified by rendered
+the gaps above and below Daily Rival Challenge remain 20 px, verified by rendered
 geometry.
 
 The owner clarified that wallpaper must fill the whole Home screen: the
@@ -934,7 +934,7 @@ Syntax checks, the Home and app appearance desktop suites, and the live guest
 appearance suite passed; the plain tabs were visually checked in the
 captured light/dark desktop layouts.
 
-Daily Bot Gauntlet Challenge now sits after the opponent groups on Bots. Its Home card and
+Daily Rival Challenge now sits after the opponent groups on Bots. Its Home card and
 Bots header use the palette's rose/plum surface (Twilight), with a coral edge
 and a lightly tinted Bots body. Other palettes use their matching surface.
 The inactive flame is muted; the active streak flame keeps its lit color.
@@ -942,7 +942,7 @@ Syntax checks and the existing Daily/Home appearance desktop suites passed;
 both Bots themes were inspected, and Home's twelve palette contrast checks
 remain at least 4.61:1.
 
-The owner rejected the remaining orange/gold accents on Daily Bot Gauntlet Challenge.
+The owner rejected the remaining orange/gold accents on Daily Rival Challenge.
 Its updated treatment uses a cool periwinkle surface, violet action button and
 edge, and blue lit flame on both Home and Bots. Dedicated light/dark daily
 tokens replace the shared warm accents, including button shadows and the Home
@@ -962,7 +962,7 @@ Medium-only action, format changes, one attempt when both entry points are
 clicked, returning without another reservation, completed-state disabling and
 light/dark card fit. No live daily attempt was consumed during verification.
 
-The owner subsequently swapped the Bots sections: Daily Bot Gauntlet Challenge now sits in
+The owner subsequently swapped the Bots sections: Daily Rival Challenge now sits in
 the former local-download position above the opponent groups, and Foul Play on
 this computer sits below those groups. Daily is shorter: its action shares the
 title/streak row, its description, attempts and record wrap along one line,
@@ -1045,3 +1045,7 @@ Verified: syntax checks, 283 unit tests with zero skips, all 13 desktop suites a
 The shared bot queue now admits the earliest eligible player, skipping blocked Metamon tickets while preserving their place and both total/model session caps. Eligible queued players retain priority over newcomers. Hosted admission adds CPU and RAM reservations, live memory headroom checks and capacity retention until terminated workers exit. Defaults reserve at least 25% CPU (whole-thread rounding, minimum one usable thread) and max(1 GiB, 25%) RAM. Foul Play reserves 512 MiB and Metamon 2 GiB per session. These estimates can be raised; aggregate budgets can be tightened. Implementation, configuration, regression and real-battle evidence, and host-sizing limits are in docs/bots.md. Source is ready for the friend's host; no remote deployment or installer/release work occurred.
 
 Verified syntax, 292 unit tests with zero skips (including package allowlist checks), standalone API startup with effective resource reporting, two real Metamon OU battles and two Medium Random Battles under explicit resource budgets. No renderer changes or desktop-suite rerun for this server-only change. Windows loopback verification does not establish capacity or cgroup behavior on the Linux host.
+
+## Trainer bots - December 22, 2026
+
+Each practice bot is now a Pokémon trainer on its card and in battle: Red, Cynthia and Blue (Foul Play, Medium and Casual), N (Metamon), Brock, Barry and Youngster Joey (Heuristic, Greedy and Random). Cards name the model under the trainer. Downloads keep the engine names. Bot IDs, difficulty, behavior and daily progress are unchanged. Naming and worker details are in [bots.md](bots.md).

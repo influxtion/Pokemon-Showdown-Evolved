@@ -12,9 +12,9 @@ Version **1.0.0** is being prepared and has not been published yet. The planned 
 
 ## Home preview
 
-[![Pokemon Showdown Evolved classic Home in light mode, with Daily Bot Gauntlet Challenge, battle setup, news, and chat rooms](assets/readme/home-light.png)](assets/readme/home-light.png)
+[![Pokemon Showdown Evolved classic Home in light mode, with Daily Rival Challenge, battle setup, news, and chat rooms](assets/readme/home-light.png)](assets/readme/home-light.png)
 
-The classic Home layout in light mode, with the Evolved sidebar, Sunrise Ocean background, and Daily Bot Gauntlet Challenge. Captured from the running app in an isolated guest profile on November 20, 2026. Click the image to view it at full resolution. [See a Foul Play battle with Showdex](assets/readme/battle.png).
+The classic Home layout in light mode, with the Evolved sidebar, Sunrise Ocean background, and Daily Rival Challenge. Captured from the running app in an isolated guest profile on November 20, 2026. Click the image to view it at full resolution. [See a Foul Play battle with Showdex](assets/readme/battle.png).
 
 ## Features
 
@@ -22,7 +22,7 @@ The classic Home layout in light mode, with the Evolved sidebar, Sunrise Ocean b
 - **Bot practice:** Practice against the best bots in competitive Pokemon with just a click, like how Chess and other competitive games do it. Test teams and your skill
 - **Showdex:** Optional damage calculations integrated. Install it on first launch or from Settings
 - **Pokémon filters:** Narrow the Teambuilder's list by type, matchup, moves, role, ability, stats, tier and more, and sort by any stat, bulk or weight
-- **Daily Bot Gauntlet Challenge:** three attempts each day against Medium difficulty, with local streaks and clear history. Keep sharp and work towards winning
+- **Daily Rival Challenge:** three attempts each day against Medium difficulty, with local streaks and clear history. Keep sharp and work towards winning
 - **Replay notes:** Bookmark replay links, write notes, watch replays alongside them, and import or export backups with conflict review.
 - **Your workspace:** Light and dark themes, two Home layouts, adjustable battle width, and keyboard shortcuts for tabs and notes.
 

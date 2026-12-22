@@ -16,13 +16,11 @@
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
 
+// How the Bots page presents them is in practice-session.js.
 const LOCAL_BOTS = Object.freeze({
-  random: Object.freeze({ id: 'random', name: 'Random', account: 'RandomBot', local: true,
-    description: 'Picks a random usable move and sometimes switches at random.' }),
-  greedy: Object.freeze({ id: 'greedy', name: 'Greedy', account: 'GreedyBot', local: true,
-    description: 'Always goes for the hardest-hitting move. Never switches by choice.' }),
-  heuristic: Object.freeze({ id: 'heuristic', name: 'Heuristic', account: 'HeuristicBot', local: true,
-    description: 'Takes KOs, switches out of bad matchups, sets hazards and status, heals when low.' }),
+  random: Object.freeze({ id: 'random', local: true }),
+  greedy: Object.freeze({ id: 'greedy', local: true }),
+  heuristic: Object.freeze({ id: 'heuristic', local: true }),
 });
 
 const SWITCH_CHANCE = 0.15; // Random: how often to switch when it could also attack.

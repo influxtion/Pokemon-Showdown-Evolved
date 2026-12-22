@@ -26,17 +26,8 @@
   // The last Teambuilder team picked for each side, by index and name. Pasted teams are never saved.
   const PICKS_KEY = 'bots.ouTeams';
   const SIDES = ['player', 'bot'];
-  // 24 × 24 line icons in the card's accent color; static markup, never built from data. Foul Play
-  // levels share a search tree, with fewer branches the weaker the level.
-  const ICONS = {
-    foulplay: '<circle cx="12" cy="4.5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="12" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M12 6.5v10.5M12 10l-7 7M12 10l7 7"/>',
-    'foulplay-medium': '<circle cx="12" cy="4.5" r="2"/><circle cx="7" cy="19" r="2"/><circle cx="17" cy="19" r="2"/><path d="M12 6.5V10M12 10l-5 7M12 10l5 7"/>',
-    'foulplay-casual': '<circle cx="12" cy="4.5" r="2"/><circle cx="12" cy="19" r="2"/><path d="M12 6.5v10.5"/>',
-    heuristic: '<path d="M4 6.5l1.5 1.5L8.5 5M4 12.5l1.5 1.5 3-3M4 18.5l1.5 1.5 3-3M11.5 6.5H20M11.5 12.5H20M11.5 18.5H20"/>',
-    greedy: '<path d="M13 2.5L5 13.5h6l-1 8 8-11h-6l1-8z"/>',
-    random: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>',
-    bot: '<rect x="3.5" y="7.5" width="17" height="12" rx="3"/><path d="M12 7.5V4M9 13v1M15 13v1"/>',
-  };
+  // Trainer sprites in assets/trainers; Showdown serves the same ones in battle.
+  const TRAINERS = ['red', 'n', 'cynthia', 'blue', 'brock', 'barry', 'youngster'];
   const CLOUD = '<path d="M4.5 12.5h7a2.75 2.75 0 0 0 .4-5.47A4 4 0 0 0 4.2 6.4 3.05 3.05 0 0 0 4.5 12.5z"/>';
   const COMPUTER = '<rect x="2" y="3" width="12" height="8" rx="1"/><path d="M6 13.5h4M8 11v2.5"/>';
   const CHEVRON = '<path d="M3 4.5l3 3 3-3"/>';
@@ -260,11 +251,20 @@
     const article = element('article', 'bot-card');
     article.dataset.bot = bot.id;
     const body = element('div', 'bot-card-body');
-    const name = element('div', 'bot-card-name');
-    name.append(svg(ICONS[bot.id] || ICONS.bot, '0 0 24 24'), element('h4', '', bot.name));
+    const head = element('div', 'bot-card-trainer');
+    if (TRAINERS.includes(bot.avatar)) {
+      const sprite = element('img', 'bot-card-sprite');
+      sprite.src = `assets/trainers/${bot.avatar}.png`;
+      sprite.alt = '';
+      sprite.width = sprite.height = 80;
+      head.append(sprite);
+    }
+    const title = element('div', 'bot-card-title');
     const formats = (bot.formats || []).map(value => FORMATS[value] || value).join(', ');
-    body.append(name, element('p', 'bot-card-meta', [bot.kind, formats].filter(Boolean).join(' · ')),
-      element('p', 'bot-card-text', bot.description || ''));
+    title.append(element('h4', '', bot.name), element('p', 'bot-card-meta', [bot.model, bot.kind].filter(Boolean).join(' · ')),
+      element('p', 'bot-card-meta', formats));
+    head.append(title);
+    body.append(head, element('p', 'bot-card-text', bot.description || ''));
     const foot = element('div', 'bot-card-foot');
     if (!bot.local) {
       const cloud = element('span', 'bot-card-cloud');

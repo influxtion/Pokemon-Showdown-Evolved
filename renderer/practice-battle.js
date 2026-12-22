@@ -49,7 +49,7 @@
       daily = Boolean(value.dailyChallenge);
       NAME = value.opponents?.find(bot => bot.id === value.opponent)?.name || 'the bot';
       subtitle.textContent = `vs. ${NAME} · ${({ gen9ou: 'Gen 9 OU', gen9anythinggoes: 'Gen 9 Anything Goes' })[value.format] || 'Gen 9 Random Battle'}`;
-      if (daily) subtitle.textContent = `Daily Bot Gauntlet Challenge · Medium · Gen 9 Random Battle`;
+      if (daily) subtitle.textContent = `Daily Rival Challenge · vs. ${NAME} · Gen 9 Random Battle`;
       const running = value.state === 'ready';
       const starting = value.state === 'starting';
       const finished = Boolean(running && value.battle?.finished);

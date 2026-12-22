@@ -1028,13 +1028,15 @@ a.list-row:hover { background: var(--bg-hover); text-decoration: none; }
 .bots-grid[hidden] { display: none; }
 
 .bot-card {
-  height: 228px; box-sizing: border-box; display: flex; flex-direction: column;
+  min-height: 228px; box-sizing: border-box; display: flex; flex-direction: column;
   background: var(--bg-panel); border: 1px solid var(--border); border-radius: 4px;
 }
 .bot-card-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 7px; padding: 18px 20px 0; overflow: hidden; }
 .bot-card-name { display: flex; align-items: center; gap: 10px; }
-.bot-card-name svg { flex: none; width: 22px; height: 22px; color: var(--accent); }
-.bot-card-name h4 { margin: 0; font-size: 16px; font-weight: 600; }
+.bot-card-trainer { display: flex; align-items: center; gap: 12px; }
+.bot-card-sprite { flex: none; width: 80px; height: 80px; image-rendering: pixelated; }
+.bot-card-title { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.bot-card-title h4 { margin: 0; font-size: 18px; font-weight: 600; }
 .bot-card-meta { margin: 0; color: var(--text-3); font-size: var(--fs-sm); }
 .bot-card-text { margin: 4px 0 0; color: var(--text-2); font-size: var(--fs-md); line-height: 1.5; }
 .bot-card-foot {
@@ -1045,7 +1047,6 @@ a.list-row:hover { background: var(--bg-hover); text-decoration: none; }
 .bot-card-cloud svg { flex: none; width: 16px; height: 16px; }
 .bot-card-cloud--warn { color: var(--warn); }
 .bot-play.btn-primary { flex: none; height: 34px; min-width: 84px; padding: 0 16px; border-radius: 3px; font-weight: 600; }
-.bots-grid:has(.bot-daily) > .bot-card { height: auto; min-height: 228px; }
 .bot-card-foot--daily { gap: 8px; padding: 12px; }
 .bot-card-foot--daily .bot-card-cloud { gap: 4px; }
 .bot-card-actions { display: flex; flex: none; align-items: center; gap: 6px; }
@@ -1106,7 +1107,7 @@ a.list-row:hover { background: var(--bg-hover); text-decoration: none; }
 .team-slot-note--quiet { color: var(--text-3); }
 @media (max-width: 640px) {
   .bots-page { padding: 24px 16px 40px; }
-  .bot-card { height: auto; min-height: 200px; }
+  .bot-card { min-height: 200px; }
   .teams-grid { grid-template-columns: minmax(0, 1fr); }
 }
 

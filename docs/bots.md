@@ -15,6 +15,16 @@ This is the single reference for how the bots work.
 
 The Bots page offers seven opponents on a private simulator. **Foul Play**, **Foul Play Medium**, and **Foul Play Casual** support Gen 9 Random Battle, OU, and Anything Goes. **Metamon (Kakuna)** supports Gen 9 OU through the cloud API or an optional local download. **Heuristic**, **Greedy**, and **Random** are simple local Gen 9 Random Battle bots. OU and Anything Goes require both teams from the Teambuilder or pasted exports. All teams are checked with the simulator's validator for the selected format.
 
+Players meet each bot as a Pokémon trainer; the card also names the model. Names, sprites and descriptions are in `OPPONENTS` (`app/practice-session.js`).
+
+| Bot | Trainer |
+| --- | --- |
+| Foul Play / Medium / Casual | Red / Cynthia / Blue |
+| Metamon | N |
+| Heuristic / Greedy / Random | Brock / Barry / Youngster Joey |
+
+The bot logs in to the simulator under the trainer's name and sets its avatar with `/avatar`. Inference workers still know themselves as `FoulPlay` or `Metamon`, so `engineFrame` swaps the name back in the frames sent to them, only on lines that name a user. Hosted servers need no update. Card sprites ship in `renderer/assets/trainers/` (Nintendo/Game Freak artwork, copied from Showdown); the battle loads the same ones from Showdown.
+
 Foul Play and Metamon default to the cloud. The Downloads tab offers one card per engine, without difficulty groups, with download, cancel, remove and independent Cloud server / This computer choices. Large models and runtimes are downloaded only on request and are not bundled in the app installer. Cloud cards check the host's advertised per-bot formats; older hosts cannot start newly supported combinations. Metamon stays unavailable until its separate server runtime is configured.
 
 Most of this document describes Foul Play. It sees only its own battle seat, samples plausible hidden opposing sets, searches each sampled world with a Rust engine, and combines the results.
@@ -62,7 +72,7 @@ sequenceDiagram
   M->>S: |/trn FoulPlay,0,
   M->>V: load practice-client.html?port=P&token=T
   V->>S: |/trn Player,0,  then |/challenge FoulPlay, gen9randombattle
-  S-->>M: |pm| Player| FoulPlay|/challenge gen9randombattle|…
+  S-->>M: |pm| Player| FoulPlay|/challenge gen9randombattle|
   M->>S: |/utm null and |/accept Player
   loop each decision
     S-->>M: >battle-gen9randombattle-N |request|{…}
@@ -77,7 +87,7 @@ sequenceDiagram
 
 ### Simple bots (`app/simple-bots.js`)
 
-Random, Greedy and Heuristic skip step 2: the same bridge logs in as `RandomBot`, `GreedyBot` or `HeuristicBot` and hands the battle frames to a `LocalBot` in the launcher instead of the API, so they need no cloud server and no internet connection. They are written from scratch and use no Foul Play code (which is GPL-3.0); move, species and type data come from the shipped simulator's own data files (`server/dist/data`, MIT). Each bot keeps a small picture of the battle from the log (both active Pokemon, HP, status, boosts, Tera, revealed moves and abilities, hazards) and answers every `|request|` about 40 ms later, once that turn's log has arrived. Every choice is built from the request, by move position, so it is always legal; if the simulator rejects one anyway, the bot sends `/choose default` rather than stall.
+Random, Greedy and Heuristic skip step 2: the same bridge logs in under the trainer's name and hands the battle frames to a `LocalBot` in the launcher instead of the API, so they need no cloud server and no internet connection. They are written from scratch and use no Foul Play code (which is GPL-3.0); move, species and type data come from the shipped simulator's own data files (`server/dist/data`, MIT). Each bot keeps a small picture of the battle from the log (both active Pokemon, HP, status, boosts, Tera, revealed moves and abilities, hazards) and answers every `|request|` about 40 ms later, once that turn's log has arrived. Every choice is built from the request, by move position, so it is always legal; if the simulator rejects one anyway, the bot sends `/choose default` rather than stall.
 
 | Bot | Plays |
 | --- | --- |
@@ -130,7 +140,7 @@ The simulator accepts a WebSocket only from `127.0.0.1`, with the exact `Host` h
 | Turn | server → both | Event lines (`\|move\|`, `\|switch\|`, `\|-damage\|`, `\|-terastallize\|` …) then `\|turn\|N` |
 | End | server → both | `\|win\|<name>` or `\|tie`, then the room closes (`\|deinit`) |
 
-The bridge accepts a challenge only if every field matches: sender `Player`, recipient `FoulPlay`, the session's format, and no battle in progress. OU battles open with team preview, where Foul Play answers `/team <order>`. It adopts only the battle room that opens after it accepts, and stops forwarding at `|win|` or `|tie`. Foul Play's upstream `hf`, `gg` and `/timer on` messages are dropped by the worker, so the battle timer stays off.
+The bridge accepts a challenge only if every field matches: sender `Player`, recipient the bot's trainer name, the session's format, and no battle in progress. OU battles open with team preview, where Foul Play answers `/team <order>`. It adopts only the battle room that opens after it accepts, and stops forwarding at `|win|` or `|tie`. Foul Play's upstream `hf`, `gg` and `/timer on` messages are dropped by the worker, so the battle timer stays off.
 
 ### 3.3 Worker ↔ API server (stdio)
 
@@ -331,7 +341,7 @@ All of these use disposable profiles and private servers, never the player's acc
 - The Docker image build (`api/deploy/`), and the in-app install on Windows and macOS. The systemd and Caddy setup is verified on the hosted Google Cloud VM. The installer was exercised on Linux x64 only; Windows uses the self-contained `x86_64-pc-windows-gnu` Rust toolchain for the build.
 - Server sizing: search is time-limited, and the hosted scheduler queues work before starting each worker frame. Idle and waiting battles do not consume compute reservations. Search depth and elapsed time still depend on CPU speed and other workloads; measure on the target host before inviting players.
 
-## Daily Bot Gauntlet Challenge
+## Daily Rival Challenge
 
 The Home challenge pins `foulplay-casual`, `gen9randombattle`, and the `full` computation preset. It respects the player's existing cloud/local engine choice. No teams are authored: the simulator generates both sides. Daily attempts use separate sessions; same-session rematches are blocked in both the IPC handler and the bot challenge-accept path.
 
